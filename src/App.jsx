@@ -7,6 +7,7 @@ import FavoritesPage from './pages/FavoritesPage'
 import AlbumsPage from './pages/AlbumsPage'
 import AlbumDetailPage from './pages/AlbumDetailPage'
 import TrashPage from './pages/TrashPage'
+import { Route, Routes, Navigate } from 'react-router-dom'
 
 const App = () => {
   return (
