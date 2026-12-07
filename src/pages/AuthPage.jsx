@@ -2,6 +2,7 @@ import { useState } from "react";
 import login_ribbon from "../assets/login_ribbon.png";
 import logo from "../assets/logo.png";
 import { useNavigate } from "react-router-dom";
+import { Eye, EyeOff } from "lucide-react";
 
 const AuthPage = () => {
 
@@ -133,8 +134,12 @@ const AuthPage = () => {
                   className="auth-input pr-11"
                 />
 
-                <button>
-
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-600 transition cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
               </div>
             </div>
