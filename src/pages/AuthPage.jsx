@@ -107,6 +107,37 @@ const AuthPage = () => {
                 onChange={(v) => update("name", v)}
               />
             )}
+
+            <Input
+              key="email"
+              label="Email"
+              value={form.email}
+              type="email"
+              placeholder="Enter your email"
+              onChange={(v) => update("email", v)}
+            />
+
+            {/* Password */}
+            <div>
+              <label className="block text-xs sm:text-sm font-medium text-slate-700 mb-1.5">
+                Password
+              </label>
+
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={form.password}
+                  onChange={(e) => update("password", e.target.value)}
+                  placeholder="Enter your password"
+                  required
+                  className="auth-input pr-11"
+                />
+
+                <button>
+
+                </button>
+              </div>
+            </div>
           </form>
         </div>
       </div>
