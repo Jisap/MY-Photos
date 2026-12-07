@@ -143,6 +143,30 @@ const AuthPage = () => {
                 </button>
               </div>
             </div>
+
+            <div className="flex items-center justify-between text-xs pt-0.5">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={form.rememberMe}
+                  onChange={(e) => update("rememberMe", e.target.checked)}
+                  className="size-4 rounded border-slate-300 accent-slate-900"
+                />
+
+                <span className="text-slate-600">Remember me</span>
+              </label>
+
+              <button
+                type="button"
+                className="text-slate-700 hover:text-slate-950 hover:underline transition cursor-pointer"
+              >
+                Forgot Password
+              </button>
+            </div>
+
+            <button type="submit" disable={loading} className="auth-btn-primary">
+              {loading ? <p>loading</p> : isLogin ? "Sign In" : "Sign Up"}
+            </button>
           </form>
         </div>
       </div>
