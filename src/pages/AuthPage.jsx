@@ -1,7 +1,55 @@
+import { useState } from "react";
 import login_ribbon from "../assets/login_ribbon.png";
 import logo from "../assets/logo.png";
+import { useNavigate } from "react-router-dom";
 
 const AuthPage = () => {
+
+  const [isLogin, setIsLogin] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+    rememberMe: true,
+  });
+
+  const navigate = useNavigate();
+
+  const update = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }))
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    navigate("/");
+  };
+
+  const Input = ({
+    label,
+    value,
+    placeholder,
+    type = "text",
+    onChange,
+    required = true
+  }) => (
+    <div>
+      <lable className="block text-xs sm:text-sm font-medium text-slate-700 mb-1.5">
+        {label}
+      </lable>
+
+      <input
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        required={required}
+        className="auth-input"
+      />
+    </div>
+  )
+
   return (
     <div className="w-full bg-white h-screen rounded-[30px] sm:rounded-[38px] grid grid-cols-1 lg:grid-cols-12 min-h-160 lg:min-h-180">
       {/* -------- Hero -------- */}
@@ -26,6 +74,43 @@ const AuthPage = () => {
           </div>
         </div>
       </div>
+
+      {/* -------- Form -------- */}
+      <div className="lg:col-span-6 bg-white px-8 py-10 sm:px-12 sm:py-14 lg:px-16 lg:py-16 flex flex-col justify-between">
+        <img
+          src={logo}
+          alt="MY-Photos"
+          className="h-16 xl:h-20 xl:mt-10 w-auto object-contain"
+        />
+
+        <div className="max-w-md w-full mx-auto my-auto py-2">
+          {/* Heading */}
+          <div className="text-center mb-8">
+            <h1 className="text-3xl sm:text-4xl font-serif text-slate-900 font-normal tracking-tight">
+              {isLogin ? "Welcome Back" : "Create Account"}
+            </h1>
+
+            <p className="text-xs sm:text-sm text-slate-500 mt-2">
+              {isLogin
+                ? "Enter your email and password to access your photo library"
+                : "Join Picora to organize your albums"}
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {!isLogin && (
+              <Input
+                key="name"
+                label="Full Name"
+                value={form.name}
+                placeholder="Enter your name"
+                onChange={(v) => update("name", v)}
+              />
+            )}
+          </form>
+        </div>
+      </div>
+
 
 
     </div>
