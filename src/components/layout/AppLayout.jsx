@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import React, { useEffect, useState } from 'react'
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Navbar from './Navbar'
 import Sidebar from './Sidebar';
 
@@ -8,10 +8,38 @@ const AppLayout = () => {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [isUploadOpen, setIsUploadOpen] = useState(false);
-  const [mobileSidebarState, setIsMobileSidebarState] = useState({
+
+
+
+  const [createAlbumState, setCreateAlbumState] = useState({
+    isOpen: false,
+    photoIds: [],
+  });
+
+  const navigate = useNavigate();
+  const location = useLocation()
+
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState({
     pathname: location.pathname,
     isOpen: false,
   });
+
+  const openCreateAlbum = (photoIds = []) => {
+    setCreateAlbumState({ isOpen: true, photoIds });
+  };
+
+  const handleAlbumCreated = (album) => {
+    setCreateAlbumState({ isOpen: false, photoIds: [] });
+    navigate(`/albums/${album._id}`);
+  };
+
+  const handleUploadSuccess = () => {
+    window.dispatchEvent(new CustomEvent("media-uploaded"));
+  };
+
+  useEffect(() => {
+    setIsMobileSidebarOpen(false)
+  }, [location.pathname])
 
 
   return (
@@ -20,11 +48,21 @@ const AppLayout = () => {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onUploadClick={() => setIsUploadOpen(true)}
-        onToggleSidebar={() => setIsMobileSidebarState((prev) => (!prev))}
+        onToggleSidebar={() => setIsMobileSidebarOpen((prev) => (!prev))}
       />
 
       <div className="flex-1 flex overflow-hidden min-h-0 relative">
-        <Sidebar />
+        <Sidebar
+          onCreateAlbumClick={() => openCreateAlbum()}
+          onUploadClick={() => setIsUploadOpen(true)}
+          isMobileOpen={isMobileSidebarOpen}
+          onCloseMobile={() =>
+            setIsMobileSidebarOpen({
+              pathname: location.pathname,
+              isOpen: false,
+            })
+          }
+        />
 
         <main className="app-main-content">
           <Outlet />
