@@ -3,6 +3,7 @@ import login_ribbon from "../assets/login_ribbon.png";
 import logo from "../assets/logo.png";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
+import Loading from "../components/common/Loading";
 
 const AuthPage = () => {
 
@@ -165,7 +166,7 @@ const AuthPage = () => {
             </div>
 
             <button type="submit" disable={loading} className="auth-btn-primary">
-              {loading ? <p>loading</p> : isLogin ? "Sign In" : "Sign Up"}
+              {loading ? <Loading inline size="xs" /> : isLogin ? "Sign In" : "Sign Up"}
             </button>
           </form>
         </div>

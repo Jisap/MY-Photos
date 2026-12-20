@@ -1,10 +1,11 @@
 import React from 'react'
 import { Outlet } from 'react-router-dom'
+import Navbar from './Navbar'
 
 const AppLayout = () => {
   return (
     <div>
-      <p>Navbar</p>
+      <Navbar />
       <p>Sidebar</p>
 
       <main className="app-main-content">
