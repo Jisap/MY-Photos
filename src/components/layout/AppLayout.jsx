@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import Navbar from './Navbar'
+import Sidebar from './Sidebar';
+
 
 const AppLayout = () => {
 
@@ -20,11 +22,14 @@ const AppLayout = () => {
         onUploadClick={() => setIsUploadOpen(true)}
         onToggleSidebar={() => setIsMobileSidebarState((prev) => (!prev))}
       />
-      <p>Sidebar</p>
 
-      <main className="app-main-content">
-        <Outlet />
-      </main>
+      <div className="flex-1 flex overflow-hidden min-h-0 relative">
+        <Sidebar />
+
+        <main className="app-main-content">
+          <Outlet />
+        </main>
+      </div>
     </div>
   )
 }
