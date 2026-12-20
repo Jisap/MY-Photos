@@ -1,8 +1,26 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import logo from "../../assets/logo.png"
-import { MenuIcon, SearchIcon, SparkleIcon, XIcon } from 'lucide-react'
+import { LogOutIcon, MenuIcon, SearchIcon, SparkleIcon, UploadIcon, XIcon } from 'lucide-react'
 
 const Navbar = ({ searchQuery, onSearchChange, onUploadClick, onToggleSidebar }) => {
+
+  const { user } = { user: { name: "John Doe", email: "john@example.com" } }
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
   return (
     <header className="h-16 px-3 sm:px-6 border-b border-slate-200 bg-white sticky top-0 z-30 flex items-center justify-between gap-2 sm:gap-4 select-none">
       {/* -------- Left Side - Mobile Hamburger -------- */}
@@ -54,7 +72,47 @@ const Navbar = ({ searchQuery, onSearchChange, onUploadClick, onToggleSidebar })
 
       {/* -------- Right Side - Upload & Profile -------- */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <button
+          onClick={onUploadClick}
+          className="flex items-center gap-1.5 sm:gap-2 bg-red-600 hover:bg-red-700 text-white text-xs font-medium px-3 py-2 sm:px-5 sm:py-2.5 rounded-full cursor-pointer"
+          title="Upload Photos & Videos"
+        >
+          <UploadIcon className="size-3.5" />
+          <span className="hidden sm:inline">Upload</span>
+        </button>
 
+        <div className="relative" ref={dropdownRef}>
+          <button
+            onClick={() => setDropdownOpen(!dropdownOpen)}
+            className="size-8 sm:size-9 rounded-full! bg-linear-to-br from-cyan-500 to-blue-500 text-white font-medium text-xs flex items-center justify-center hover:opacity-95 transition cursor-pointer shrink-0"
+          >
+            {user?.name?.charAt(0) || "U"}
+          </button>
+
+          {dropdownOpen && (
+            <div className="absolute right-0 mt-2 w-56 sm:w-64 bg-white rounded-2xl border border-slate-200 z-50 transition-all duration-150">
+              <div className="px-4 py-2 border-b border-slate-100">
+                <p className="font-medium text-slate-800 text-sm truncate">
+                  {user?.name}
+                </p>
+
+                <p className="text-xs text-slate-500 truncate">{user?.email}</p>
+              </div>
+              <div className="p-1">
+                <button
+                  onClick={() => {
+                    setDropdownOpen(false);
+                    navigate("/login")
+                  }}
+                  className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-xl flex items-center gap-2 transition cursor-pointer"
+                >
+                  <LogOutIcon className="size-3.5" />
+                  Sign Out
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   )
