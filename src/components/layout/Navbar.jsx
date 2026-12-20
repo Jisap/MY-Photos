@@ -1,8 +1,8 @@
 import React from 'react'
 import logo from "../../assets/logo.png"
-import { MenuIcon, SearchIcon } from 'lucide-react'
+import { MenuIcon, SearchIcon, SparkleIcon, XIcon } from 'lucide-react'
 
-const Navbar = () => {
+const Navbar = ({ searchQuery, onSearchChange, onUploadClick, onToggleSidebar }) => {
   return (
     <header className="h-16 px-3 sm:px-6 border-b border-slate-200 bg-white sticky top-0 z-30 flex items-center justify-between gap-2 sm:gap-4 select-none">
       {/* -------- Left Side - Mobile Hamburger -------- */}
@@ -32,9 +32,23 @@ const Navbar = () => {
             type="text"
             placeholder="Search photos, videos..."
             className="w-full bg-transparent text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none"
-            value=""
-            onChange={() => { }}
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
           />
+
+          {searchQuery ? (
+            <button
+              onClick={() => onSearchChange("")}
+              className="hover:bg-slate-200 rounded-full text-slate-400 hover:text-slate-600 transition p-0.5"
+            >
+              <XIcon className="size-3.5 sm:size-4 text-slate-800" />
+            </button>
+          ) : (
+            <div className="hidden lg:flex bg-linear-to-r from-slate-500 to-slate-700 bg-clip-text text-transparent shrink-0 items-center text-xs gap-2">
+              AI-Powered Search
+              <SparkleIcon className="size-3.5 animate-spin text-slate-600 shrink-0" />
+            </div>
+          )}
         </div>
       </div>
 
