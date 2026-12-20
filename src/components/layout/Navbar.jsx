@@ -1,6 +1,6 @@
 import React from 'react'
 import logo from "../../assets/logo.png"
-import { MenuIcon } from 'lucide-react'
+import { MenuIcon, SearchIcon } from 'lucide-react'
 
 const Navbar = () => {
   return (
@@ -21,6 +21,26 @@ const Navbar = () => {
         <h1 className="hidden sm:inline text-base sm:text-xl font-heading font-semibold text-slate-800 tracking-tight">
           MY-Photos
         </h1>
+      </div>
+
+      {/* -------- Center Search Bar -------- */}
+      <div className="flex-1 max-w-2xl relative">
+        <div className="flex items-center bg-slate-100 focus-within:bg-cyan-50 transition-all rounded-full px-3 py-1.5 sm:px-4 sm:py-2 border border-transparent focus-within:border-cyan-500">
+          <SearchIcon className="size-4 text-slate-500 shrink-0 mr-2 sm:mr-3" />
+
+          <input
+            type="text"
+            placeholder="Search photos, videos..."
+            className="w-full bg-transparent text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none"
+            value=""
+            onChange={() => { }}
+          />
+        </div>
+      </div>
+
+      {/* -------- Right Side - Upload & Profile -------- */}
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+
       </div>
     </header>
   )
