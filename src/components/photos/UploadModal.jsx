@@ -60,6 +60,48 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
     setPreviews((prev) => [...prev, ...newPreviews]);
   };
 
+  /* removeFile: quita el archivo situado en 'index' tanto de la lista de
+     archivos como de la de miniaturas. Como handleFiles añade siempre los
+     archivos y sus previews en el mismo orden, ambos arrays comparten índices.
+
+     1. Libera la URL temporal de esa preview con revokeObjectURL para no
+        dejar memoria colgada (el navegador mantiene el blob vivo mientras
+        exista la URL).
+     2. filter descarta solo esa posición en selectedFiles (archivo real).
+     3. Lo mismo en previews para que ambas listas sigan sincronizadas y
+        los índices de la cuadrícula sigan coincidiendo. */
+  const removeFile = (index) => {
+    if (previews[index]) {
+      URL.revokeObjectURL(previews[index].url);
+    }
+
+    setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
+    setPreviews((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleUpload = async () => {
+    if (selectedFiles.length === 0) {
+      return;
+    }
+
+    setUploading(true);
+
+    const formData = new FormData();
+
+    selectedFiles.forEach((file) => {
+      formData.append("media", file);
+    });
+
+    try {
+      const res = await uploadMedia(formData);
+
+      onUploadSuccess(res.media);
+      handleClose();
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handleClose = () => {
     previews.forEach((p) => URL.revokeObjectURL(p.url));  // Libera memoria de las previsualizaciones
     setSelectedFiles([]);
