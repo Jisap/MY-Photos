@@ -137,7 +137,23 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
         {/* -------- Content -------- */}
         <div className="p-6 overflow-y-auto space-y-4">
           {/* -------- Drag and Drop Box -------- */}
-          <div>
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              handleFiles(e.dataTransfer.files);
+            }}
+            onClick={() => fileInputRef.current?.click()}
+            className={`border rounded-xl p-8 py-16 flex flex-col items-center justify-center text-center cursor-pointer border-dashed transition-all ${isDragging
+              ? "border-cyan-500 bg-cyan-50/60"
+              : "border-slate-200 hover:border-cyan-400 hover:bg-slate-50/60"
+              }`}
+          >
             <h3 className="font-medium text-slate-800 text-sm capitalize">
               Drag & Drop <span>photos & videos</span> here or browse
             </h3>
