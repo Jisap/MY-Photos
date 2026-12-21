@@ -1,6 +1,7 @@
 import React from 'react'
-import { XIcon } from 'lucide-react'
+import { FolderHeartIcon, ImageIcon, PlusIcon, StarIcon, Trash2Icon, XIcon } from 'lucide-react'
 import logo from '../../assets/logo.png'
+import { NavLink } from 'react-router-dom';
 
 
 const Sidebar = ({
@@ -9,6 +10,24 @@ const Sidebar = ({
   isMobileOpen = false,
   onCloseMobile,
 }) => {
+
+  const navLinks = [
+    { to: "/", label: "Photos & Videos", icon: ImageIcon },
+    { to: "/favorites", label: "Favorites", icon: StarIcon },
+    { to: "/albums", label: "Albums", icon: FolderHeartIcon },
+    { to: "/trash", label: "Trash", icon: Trash2Icon },
+  ];
+
+  const handleUploadClick = () => { // Cierra el modal del movil y lanza la función de subir archivos
+    onCloseMobile?.();
+    onUploadClick?.();
+  };
+
+  const handleCreateAlbumClick = () => { // Cierra el modal del movil y lanza la funcion de crear album
+    onCloseMobile?.();
+    onCreateAlbumClick?.();
+  };
+
   return (
     <>
       {/* -------- Mobile Backdrop -------- */}
@@ -45,6 +64,51 @@ const Sidebar = ({
         </div>
 
         {/* Main Navigation */}
+        <div className="space-y-6">
+          <div className="space-y-2">
+            <button
+              onClick={handleUploadClick}
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-white hover:bg-slate-100 text-slate-800 rounded-full border border-slate-200 text-sm transition cursor-pointer"
+            >
+              <PlusIcon className="size-4" />
+
+              <span>Upload Photos</span>
+            </button>
+
+            <button
+              onClick={handleCreateAlbumClick}
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-white hover:bg-slate-100 text-slate-800 rounded-full border border-slate-200 text-sm transition cursor-pointer"
+            >
+              <FolderHeartIcon className="size-4" />
+              <span>Create Album</span>
+            </button>
+          </div>
+
+          <nav className="space-y-1">
+            {navLinks.map((item) => {
+              const Icon = item.icon;
+
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === "/"}
+                  onClick={() => onCloseMobile?.()}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3.5 px-4 py-2.5 rounded-full text-sm transition-all ${isActive
+                      ? "bg-cyan-50 text-cyan-600"
+                      : "text-slate-700 hover:bg-slate-200/60 hover:text-slate-900"
+                    }`
+                  }
+                >
+                  <Icon className="size-5 shrink-0" />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
+          </nav>
+        </div>
+
         {/* Storage Widget */}
       </aside>
     </>

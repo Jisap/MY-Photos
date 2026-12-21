@@ -64,7 +64,7 @@ const AppLayout = () => {
           }
         />
 
-        <main className="app-main-content">
+        <main className="flex-1 overflow-y-auto min-h-0 p-4 sm:p-6 md:p-8 bg-slate-50/50">
           <Outlet />
         </main>
       </div>
