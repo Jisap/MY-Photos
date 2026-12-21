@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Navbar from './Navbar'
 import Sidebar from './Sidebar';
 import CreateAlbumModal from '../albums/createAlbumModal';
+import UploadModal from '../photos/UploadModal';
 
 
 const AppLayout = () => {
@@ -75,6 +76,12 @@ const AppLayout = () => {
         onClose={() => setCreateAlbumState({ isOpen: false, photoIds: [] })}
         onAlbumCreated={handleAlbumCreated}
         initialPhotoIds={createAlbumState.photoIds}
+      />
+
+      <UploadModal
+        isOpen={isUploadOpen}
+        onClose={() => setIsUploadOpen(false)}
+        onUploadSuccess={handleUploadSuccess}
       />
     </div>
   )
