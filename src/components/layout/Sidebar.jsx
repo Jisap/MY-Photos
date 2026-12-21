@@ -24,7 +24,7 @@ const Sidebar = ({
     return () => clearInterval(interval);
   }, []);
 
-  const storageUsed = stats?.totalBytes ? (stats.totalBytes / (1024 * 10124)).toFixed(1) : "0.0";
+  const storageUsed = stats?.totalBytes ? (stats.totalBytes / (1024 * 1024)).toFixed(1) : "0.0";
   const storagePercent = stats?.totalBytes ? Math.min(100, Math.max(3, Math.round((stats.totalBytes / (100 * 1024 * 1024)) * 100))) : 2;
 
   const navLinks = [
@@ -55,6 +55,10 @@ const Sidebar = ({
 
       )}
 
+      {/* Layout: en móvil los bloques se apilan desde arriba (justify-start).
+          En desktop (md) el aside ocupa toda la altura (md:h-full) y
+          md:justify-between reparte el espacio libre entre la navegación
+          y el último bloque, empujándolo hacia la parte inferior. */}
       <aside
         className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-white border-r border-slate-200 p-4 flex flex-col justify-start gap-6 select-none md:justify-between md:static md:w-64 md:h-full md:bg-slate-50/70 md:translate-x-0 transition-transform duration-200 ease-in-out shrink-0 overflow-y-auto ${isMobileOpen
           ? "translate-x-0 shadow-2xl md:shadow-none"
@@ -125,7 +129,11 @@ const Sidebar = ({
           </nav>
         </div>
 
-        {/* Storage Widget */}
+        {/* Storage Widget
+            mt-auto absorbe todo el espacio libre por encima de este bloque
+            dentro del flex-col del aside, dejándolo pegado al final.
+            Funciona junto con md:justify-between; si se quita mt-auto,
+            el widget sube justo debajo de la navegación. */}
         <div className="mt-auto bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3">
           <div className="flex items-center justify-between text-xs text-slate-600">
             <span className="flex items-center gap-1.5 text-slate-700">

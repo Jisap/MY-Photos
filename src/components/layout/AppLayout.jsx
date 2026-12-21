@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Navbar from './Navbar'
 import Sidebar from './Sidebar';
+import CreateAlbumModal from '../albums/createAlbumModal';
 
 
 const AppLayout = () => {
@@ -43,7 +44,7 @@ const AppLayout = () => {
 
 
   return (
-    <div>
+    <div className="h-screen flex flex-col bg-white overflow-hidden">
       <Navbar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -68,6 +69,13 @@ const AppLayout = () => {
           <Outlet />
         </main>
       </div>
+
+      <CreateAlbumModal
+        isOpen={createAlbumState.isOpen}
+        onClose={() => setCreateAlbumState({ isOpen: false, photoIds: [] })}
+        onAlbumCreated={handleAlbumCreated}
+        initialPhotoIds={createAlbumState.photoIds}
+      />
     </div>
   )
 }
