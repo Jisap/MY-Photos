@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import React, { useRef, useState } from 'react'
+import toast from 'react-hot-toast';
 
 const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
 
@@ -14,8 +15,53 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
     return null;
   }
 
+  /* handleFiles: se llama desde el input de archivos (y desde el drag & drop)
+     con la lista FileList seleccionada. Prepara los archivos y sus miniaturas:
+
+     1. Si no hay archivos, no hace nada.
+     2. Array.from(files) convierte la FileList en array y filtra solo imágenes
+        o vídeos (según el MIME type), descartando cualquier otro formato.
+     3. Si ninguno es válido, avisa con un toast y corta la ejecución.
+     4. Añade los válidos a los ya seleccionados (acumula, no reemplaza).
+     5. Crea una preview por archivo: URL.createObjectURL genera una URL local
+        temporal al contenido del archivo, se marca si es vídeo y se guarda
+        su nombre. Esa URL se libera después en handleClose con revokeObjectURL.
+     6. Append de las nuevas previews sin perder las anteriores.
+
+  */
+  const handleFiles = (files) => {
+    if (!files) {
+      return;
+    }
+
+    // 2. Filtramos por tipo MIME: solo image/* y video/*
+    const validFiles = Array.from(files).filter(
+      (f) => f.type.startsWith("image/") || f.type.startsWith("video/"),
+    );
+
+    // 3. Ningún archivo válido → aviso y salida
+    if (validFiles.length === 0) {
+      toast.error("Please select valid image or video files.");
+      return;
+    }
+
+    // 4. Conservamos los archivos ya elegidos y añadimos los nuevos
+    const newSelected = [...selectedFiles, ...validFiles];
+    setSelectedFiles(newSelected);
+
+    // 5. Construimos las miniaturas con URLs locales temporales
+    const newPreviews = validFiles.map((file) => ({
+      url: URL.createObjectURL(file),
+      isVideo: file.type.startsWith("video/"),
+      name: file.name,
+    }));
+
+    // 6. Añadimos las previews a las existentes
+    setPreviews((prev) => [...prev, ...newPreviews]);
+  };
+
   const handleClose = () => {
-    previews.forEach((p) => URL.revokeObjectURL(p.url));
+    previews.forEach((p) => URL.revokeObjectURL(p.url));  // Libera memoria de las previsualizaciones
     setSelectedFiles([]);
     setPreviews([]);
     setUploading(false);
@@ -45,6 +91,32 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
             <X className="size-5" />
           </button>
         </div>
+
+        {/* -------- Content -------- */}
+        <div className="p-6 overflow-y-auto space-y-4">
+          {/* -------- Drag and Drop Box -------- */}
+          <div>
+            <h3 className="font-medium text-slate-800 text-sm capitalize">
+              Drag & Drop <span>photos & videos</span> here or browse
+            </h3>
+
+            <p className="text-xs text-slate-400 mt-1">
+              Supports PNG, JPG, WEBP, GIF, MP4, MOV, WEBM (up to 100MB each)
+            </p>
+
+            <input
+              type="file"
+              className="hidden"
+              ref={fileInputRef}
+              multiple
+              accept="image/*, video/*"
+              onChange={(e) => handleFiles(e.target.files)} />
+          </div>
+
+          {/* -------- Preview Grid -------- */}
+        </div>
+
+        {/* -------- Footer -------- */}
       </div>
     </div>
   )
