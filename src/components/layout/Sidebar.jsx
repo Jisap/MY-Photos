@@ -1,7 +1,8 @@
-import React from 'react'
-import { FolderHeartIcon, ImageIcon, PlusIcon, StarIcon, Trash2Icon, XIcon } from 'lucide-react'
+import React, { useEffect, useState } from 'react'
+import { FolderHeartIcon, HardDriveIcon, ImageIcon, PlusIcon, StarIcon, Trash2Icon, XIcon } from 'lucide-react'
 import logo from '../../assets/logo.png'
 import { NavLink } from 'react-router-dom';
+import { DUMMY_STATS } from '../../assets/assets';
 
 
 const Sidebar = ({
@@ -10,6 +11,21 @@ const Sidebar = ({
   isMobileOpen = false,
   onCloseMobile,
 }) => {
+
+  const [stats, setStats] = useState(null);
+
+  const fetchStats = async () => {
+    setStats(DUMMY_STATS)
+  }
+
+  useEffect(() => {
+    fetchStats();
+    const interval = setInterval(fetchStats, 15000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const storageUsed = stats?.totalBytes ? (stats.totalBytes / (1024 * 10124)).toFixed(1) : "0.0";
+  const storagePercent = stats?.totalBytes ? Math.min(100, Math.max(3, Math.round((stats.totalBytes / (100 * 1024 * 1024)) * 100))) : 2;
 
   const navLinks = [
     { to: "/", label: "Photos & Videos", icon: ImageIcon },
@@ -110,6 +126,31 @@ const Sidebar = ({
         </div>
 
         {/* Storage Widget */}
+        <div className="mt-auto bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3">
+          <div className="flex items-center justify-between text-xs text-slate-600">
+            <span className="flex items-center gap-1.5 text-slate-700">
+              <HardDriveIcon className="size-4 text-cyan-500" />
+              Storage
+            </span>
+
+            <span className="font-medium text-slate-900">{storageUsed} MB</span>
+          </div>
+
+          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-linear-to-r from-cyan-500 to-blue-500 rounded-full transition-all duration-500"
+              style={{ width: `${storagePercent}%` }}
+            />
+          </div>
+
+          <div className="flex justify-between items-center text-[11px] text-slate-400">
+            <span>
+              {stats?.mediaCount ?? stats?.photoCount ?? 0} media saved
+            </span>
+
+            {stats?.videoCount ? <span>{stats.videoCount}</span> : null}
+          </div>
+        </div>
       </aside>
     </>
   )
