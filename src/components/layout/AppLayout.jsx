@@ -8,11 +8,12 @@ import UploadModal from '../photos/UploadModal';
 
 const AppLayout = () => {
 
+  // Búsqueda compartida: la controla Navbar y se expone a las rutas hijas vía Outlet context.
   const [searchQuery, setSearchQuery] = useState("");
+  // Controla la visibilidad del modal de subida.
   const [isUploadOpen, setIsUploadOpen] = useState(false);
 
-
-
+  // Estado del modal de creación de álbum. `photoIds` permite abrirlo con fotos preseleccionadas.
   const [createAlbumState, setCreateAlbumState] = useState({
     isOpen: false,
     photoIds: [],
@@ -21,24 +22,29 @@ const AppLayout = () => {
   const navigate = useNavigate();
   const location = useLocation()
 
+  // Estado de apertura del sidebar en móvil (se cierra automáticamente al cambiar de ruta).
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState({
     pathname: location.pathname,
     isOpen: false,
   });
 
+  // Abre el modal de álbum; opcionalmente recibe ids de fotos para incluirlas al crearlo.
   const openCreateAlbum = (photoIds = []) => {
     setCreateAlbumState({ isOpen: true, photoIds });
   };
 
+  // Al crear el álbum: cierra el modal y navega al detalle del álbum nuevo.
   const handleAlbumCreated = (album) => {
     setCreateAlbumState({ isOpen: false, photoIds: [] });
     navigate(`/albums/${album._id}`);
   };
 
+  // Tras una subida exitosa, emite un evento global para que las vistas recarguen su contenido.
   const handleUploadSuccess = () => {
     window.dispatchEvent(new CustomEvent("media-uploaded"));
   };
 
+  // Cierra el sidebar móvil cuando cambia la ruta.
   useEffect(() => {
     setIsMobileSidebarOpen(false)
   }, [location.pathname])
@@ -67,10 +73,18 @@ const AppLayout = () => {
         />
 
         <main className="flex-1 overflow-y-auto min-h-0 p-4 sm:p-6 md:p-8 bg-slate-50/50">
-          <Outlet />
+          {/* Expone estado/acciones a las rutas hijas; se consumen con useOutletContext(). */}
+          <Outlet
+            context={{
+              searchQuery,
+              onOpenUpload: () => setIsUploadOpen(true),
+              openCreateAlbum,
+            }}
+          />
         </main>
       </div>
 
+      {/* Modales a nivel de layout para poder abrirlos desde Navbar, Sidebar o rutas hijas. */}
       <CreateAlbumModal
         isOpen={createAlbumState.isOpen}
         onClose={() => setCreateAlbumState({ isOpen: false, photoIds: [] })}
