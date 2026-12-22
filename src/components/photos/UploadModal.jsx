@@ -253,6 +253,7 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
         </div>
 
         {/* -------- Footer -------- */}
+        {/* Acciones del modal: cancelar cierra/limpia; subir envía los archivos. */}
         <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end">
           <div className="flex items-center gap-2">
             <button
@@ -263,6 +264,8 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
               Cancel
             </button>
 
+            {/* Deshabilitado si no hay archivos o si ya se está subiendo.
+                Muestra un spinner durante la subida y el conteo de archivos. */}
             <button
               onClick={handleUpload}
               disabled={uploading || selectedFiles.length === 0}
