@@ -172,6 +172,68 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
           </div>
 
           {/* -------- Preview Grid -------- */}
+          {previews.length > 0 && (
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs text-slate-600 font-medium">
+                  Selected ({previews.length})
+                </span>
+
+                <button
+                  onClick={() => {
+                    previews.forEach((p) => URL.revokeObjectURL(p.url));
+                    setSelectedFiles([]);
+                    setPreviews([]);
+                  }}
+                  className="text-xs text-red-500 hover:underline cursor-pointer"
+                >
+                  Clear all
+                </button>
+              </div>
+
+              <div className="grid grid-cols-4 gap-3 max-h-48 overflow-y-auto p-1">
+                {previews.map((preview, idx) => (
+                  <div
+                    key={idx}
+                    className="relative group aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100"
+                  >
+                    {preview.isVideo ? (
+                      <div className="size-full relative bg-slate-900 flex items-center justify-center">
+                        <video
+                          src={preview.url}
+                          className="size-full object-cover"
+                          muted
+                          playsInline
+                        />
+
+                        <div className="absolute bottom-1 left-1 px-1.5 py-0.5 bg-black/70 backdrop-blur-xs rounded text-[10px] text-white flex items-center gap-1">
+                          <Film className="size-3 text-blue-400" />
+                          <span>Video</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <img
+                        src={preview.url}
+                        alt=""
+                        className="size-full object-cover"
+                      />
+                    )}
+
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeFile(idx);
+                      }}
+                      className="absolute top-1 right-1 p-1 bg-black/60 hover:bg-red-600 text-white rounded-full! opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+            </div>
+          )}
         </div>
 
         {/* -------- Footer -------- */}
