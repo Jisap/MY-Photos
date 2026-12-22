@@ -3,7 +3,7 @@ import { useMemo } from "react";
 
 const PhotoGrid = ({
   photos = [],
-  selectedIds,
+  selectedIds = [],
   onToggleSelect,
   onToggleFavorite,
   onSelectPhoto,
@@ -65,6 +65,13 @@ const PhotoGrid = ({
     return groups; // { "Today": [...], "Yesterday": [...], "Mon, Oct 13, 2026": [...] }
   }, [photos]);
 
+  /*
+    selectGroup: selecciona o deselecciona todas las fotos de un grupo (un día).
+    - Calcula si el grupo está completo (`allSelected`: todos sus ids están en selectedIds).
+    - Si está completo -> desmarca cada foto del grupo (toggle sobre las seleccionadas).
+    - Si no -> marca solo las que faltan (evita togglear las ya seleccionadas).
+    El estado real de selección vive en el padre; aquí solo se emite onToggleSelect(id).
+  */
   const selectGroup = (groupPhotos) => {
     const allSelected = groupPhotos.every((p) => selectedIds.includes(p._id));
 
@@ -77,27 +84,42 @@ const PhotoGrid = ({
     });
   };
 
-  // TODO (WIP): se usarán al implementar selección múltiple, favorito y quitar de álbum.
-  void selectedIds;
-  void onToggleSelect;
+  // TODO (WIP): se usarán al implementar favorito, quitar de álbum y abrir el lightbox.
   void onToggleFavorite;
   void onRemoveFromAlbum;
+  void onSelectPhoto;
 
   return (
     <div className="space-y-8 pb-16">
       {Object.entries(grouped).map(([dateLabel, groupPhotos]) => {
-        const isGroupAllSelected = groupPhotos.label > 0 && groupPhotos.every((p) => selectedIds.includes(p._id))
+        // Indica si todas las fotos de este grupo están seleccionadas (controla el estilo del header).
+        const isGroupAllSelected =
+          groupPhotos.length > 0 &&
+          groupPhotos.every((p) => selectedIds.includes(p._id));
+
         return (
           <div className="space-y-3" key={dateLabel}>
-            {/* Date Header */}
+            {/* Date Header: etiqueta del día + botón para seleccionar/deseleccionar todo el grupo */}
             <div className="flex items-center gap-2 backdrop-blur-xs py-2 z-20">
-              <button>
-                <span>
+              <button
+                onClick={() => selectGroup(groupPhotos)}
+                className={`
+                  group/btn flex items-center gap-2 text-sm font-medium tracking-tight transition cursor-pointer 
+                    ${
+                      isGroupAllSelected
+                        ? "text-cyan-600"
+                        : "text-slate-800 hover:text-cyan-600"
+                    }`}
+                title="Select all in this day"
+              >
+                {/* Indicador visual (check) que refleja si el grupo completo está seleccionado */}
+                <span className="size-5 rounded-full border border-slate-300 group-hover/btn:border-cyan-500 flex items-center justify-center text-xs">
                   <CheckCircle2Icon
                     className={`size-4 transition 
-                      ${isGroupAllSelected
-                        ? "text-cyan-600 fill-cyan-100"
-                        : "text-transparent group-hover/btn:text-slate-300"
+                      ${
+                        isGroupAllSelected
+                          ? "text-cyan-600 fill-cyan-100"
+                          : "text-transparent group-hover/btn:text-slate-300"
                       }`}
                   />
                 </span>
@@ -106,9 +128,9 @@ const PhotoGrid = ({
               </button>
             </div>
 
-            {/* Media Grid */}
+            {/* Media Grid (pendiente): aquí irán las miniaturas del grupo (groupPhotos) */}
           </div>
-        )
+        );
       })}
     </div>
   );

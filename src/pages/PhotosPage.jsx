@@ -29,12 +29,39 @@ const PhotosPage = () => {
     fetchPhotos();
   }, [searchQuery, filterType]);
 
-  // TODO (WIP): se usarán al implementar la selección múltiple, el lightbox y crear álbum desde selección.
+  // Alterna la selección de una foto por id (la añade o la quita de selectedIds).
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  // Alterna favorito en backend y sincroniza el cambio en la lista local y en el lightbox activo.
+  // Nota: `toggleFavorite` (API) aún no está importado/implementado en este módulo.
+  const updateFavorite = async (id) => {
+    try {
+      const res = await toggleFavorite(id);
+      const updated = res.media;
+
+      // Refleja el nuevo estado de favorito en la grilla.
+      setPhotos((prev) =>
+        prev.map((p) =>
+          p._id === id ? { ...p, isFavorite: updated.isFavorite } : p,
+        ),
+      );
+
+      // Si la foto actual del lightbox es la misma, también la actualiza.
+      if (activePhoto && activePhoto._id === id) {
+        setActivePhoto({ ...activePhoto, isFavorite: updated.isFavorite });
+      }
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  // TODO (WIP): se usarán al implementar crear álbum desde selección y el lightbox.
   void openCreateAlbum;
-  void selectedIds;
   void setSelectedIds;
-  void activePhoto;
-  void setActivePhoto;
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
@@ -63,20 +90,22 @@ const PhotosPage = () => {
           <div className="flex items-center bg-slate-100 p-1 rounded-full text-xs font-medium text-slate-600">
             <button
               onClick={() => setFilterType("all")}
-              className={`px-3 py-1 rounded-full transition cursor-pointer ${filterType === "all"
-                ? "bg-white text-slate-900 font-semibold"
-                : "hover:text-slate-900"
-                }`}
+              className={`px-3 py-1 rounded-full transition cursor-pointer ${
+                filterType === "all"
+                  ? "bg-white text-slate-900 font-semibold"
+                  : "hover:text-slate-900"
+              }`}
             >
               All
             </button>
 
             <button
               onClick={() => setFilterType("image")}
-              className={`flex items-center gap-1 px-3 py-1 rounded-full transition cursor-pointer ${filterType === "image"
-                ? "bg-white text-slate-900 font-semibold"
-                : "hover:text-slate-900"
-                }`}
+              className={`flex items-center gap-1 px-3 py-1 rounded-full transition cursor-pointer ${
+                filterType === "image"
+                  ? "bg-white text-slate-900 font-semibold"
+                  : "hover:text-slate-900"
+              }`}
             >
               <ImageIcon className="size-3" />
               <span>Photos</span>
@@ -84,10 +113,11 @@ const PhotosPage = () => {
 
             <button
               onClick={() => setFilterType("video")}
-              className={`flex items-center gap-1 px-3 py-1 rounded-full transition cursor-pointer ${filterType === "video"
-                ? "bg-white text-slate-900 font-semibold"
-                : "hover:text-slate-900"
-                }`}
+              className={`flex items-center gap-1 px-3 py-1 rounded-full transition cursor-pointer ${
+                filterType === "video"
+                  ? "bg-white text-slate-900 font-semibold"
+                  : "hover:text-slate-900"
+              }`}
             >
               <FilmIcon className="size-3" />
               <span>Videos</span>
@@ -97,7 +127,7 @@ const PhotosPage = () => {
       </div>
 
       {/* -------- Media Content -------- */}
-      {/* Estados de UI: cargando -> vacío (con CTA de subida) -> contenido (pendiente). */}
+      {/* Estados de UI: cargando -> vacío (con CTA de subida) -> contenido. */}
       {loading ? (
         // Estado de carga
         <div className="flex justify-center items-center py-20">
@@ -112,10 +142,7 @@ const PhotosPage = () => {
         // Estado vacío: mensaje distinto si hay búsqueda activa + CTA para subir
         <div className="text-center py-20 px-4 xl:mt-40 bg-white rounded-3xl border border-slate-200/80 max-w-lg mx-auto">
           <h3 className="text-lg font-medium text-slate-800">
-            {searchQuery
-              ? "No Matching Media"
-              : "Your media library is empty"
-            }
+            {searchQuery ? "No Matching Media" : "Your media library is empty"}
           </h3>
 
           <p>
@@ -134,9 +161,15 @@ const PhotosPage = () => {
           </button>
         </div>
       ) : (
-        // Contenido principal (pendiente): grilla, lightbox y barra de selección
+        // Contenido principal: grilla de medios (lightbox y barra de selección pendientes)
         <>
-          <PhotoGrid />
+          <PhotoGrid
+            photos={photos}
+            selectedIds={selectedIds}
+            onToggleSelect={toggleSelect}
+            onToggleFavorite={updateFavorite}
+            onSelectPhoto={(photo) => setActivePhoto(photo)}
+          />
           {/* photolightbox */}
           {/* bulkselectionbar */}
         </>
