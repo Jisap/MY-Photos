@@ -248,12 +248,42 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
                   </div>
                 ))}
               </div>
-
             </div>
           )}
         </div>
 
         {/* -------- Footer -------- */}
+        <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleClose}
+              disabled={uploading}
+              className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200/60 rounded-full font-medium transition cursor-pointer"
+            >
+              Cancel
+            </button>
+
+            <button
+              onClick={handleUpload}
+              disabled={uploading || selectedFiles.length === 0}
+              className="flex items-center gap-2 px-6 py-2 bg-cyan-600 hover:bg-cyan-700 disabled:opacity-50 text-white text-sm font-semibold rounded-full transition cursor-pointer"
+            >
+              {uploading ? (
+                <TailSpin
+                  height={20}
+                  width={20}
+                  color="#FFFFFF"
+                  ariaLabel="loading"
+                />
+              ) : (
+                <span>
+                  Upload
+                  {selectedFiles.length > 0 ? `(${selectedFiles.length})` : ""}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   )
