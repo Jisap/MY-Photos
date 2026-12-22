@@ -3,6 +3,7 @@ import { DUMMY_MEDIA } from "../assets/assets";
 import { useOutletContext } from "react-router-dom";
 import { FilmIcon, ImageIcon, Upload } from "lucide-react";
 import { TailSpin } from "react-loader-spinner";
+import PhotoGrid from "../components/photos/PhotoGrid";
 
 const PhotosPage = () => {
   // Contexto expuesto por AppLayout (Outlet): búsqueda y acciones compartidas.
@@ -62,22 +63,20 @@ const PhotosPage = () => {
           <div className="flex items-center bg-slate-100 p-1 rounded-full text-xs font-medium text-slate-600">
             <button
               onClick={() => setFilterType("all")}
-              className={`px-3 py-1 rounded-full transition cursor-pointer ${
-                filterType === "all"
-                  ? "bg-white text-slate-900 font-semibold"
-                  : "hover:text-slate-900"
-              }`}
+              className={`px-3 py-1 rounded-full transition cursor-pointer ${filterType === "all"
+                ? "bg-white text-slate-900 font-semibold"
+                : "hover:text-slate-900"
+                }`}
             >
               All
             </button>
 
             <button
               onClick={() => setFilterType("image")}
-              className={`flex items-center gap-1 px-3 py-1 rounded-full transition cursor-pointer ${
-                filterType === "image"
-                  ? "bg-white text-slate-900 font-semibold"
-                  : "hover:text-slate-900"
-              }`}
+              className={`flex items-center gap-1 px-3 py-1 rounded-full transition cursor-pointer ${filterType === "image"
+                ? "bg-white text-slate-900 font-semibold"
+                : "hover:text-slate-900"
+                }`}
             >
               <ImageIcon className="size-3" />
               <span>Photos</span>
@@ -85,11 +84,10 @@ const PhotosPage = () => {
 
             <button
               onClick={() => setFilterType("video")}
-              className={`flex items-center gap-1 px-3 py-1 rounded-full transition cursor-pointer ${
-                filterType === "video"
-                  ? "bg-white text-slate-900 font-semibold"
-                  : "hover:text-slate-900"
-              }`}
+              className={`flex items-center gap-1 px-3 py-1 rounded-full transition cursor-pointer ${filterType === "video"
+                ? "bg-white text-slate-900 font-semibold"
+                : "hover:text-slate-900"
+                }`}
             >
               <FilmIcon className="size-3" />
               <span>Videos</span>
@@ -114,7 +112,10 @@ const PhotosPage = () => {
         // Estado vacío: mensaje distinto si hay búsqueda activa + CTA para subir
         <div className="text-center py-20 px-4 xl:mt-40 bg-white rounded-3xl border border-slate-200/80 max-w-lg mx-auto">
           <h3 className="text-lg font-medium text-slate-800">
-            {searchQuery ? "No Matching Media" : "Your media library is empty"}
+            {searchQuery
+              ? "No Matching Media"
+              : "Your media library is empty"
+            }
           </h3>
 
           <p>
@@ -135,7 +136,7 @@ const PhotosPage = () => {
       ) : (
         // Contenido principal (pendiente): grilla, lightbox y barra de selección
         <>
-          {/* photogrid */}
+          <PhotoGrid />
           {/* photolightbox */}
           {/* bulkselectionbar */}
         </>
