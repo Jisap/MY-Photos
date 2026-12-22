@@ -172,8 +172,14 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
           </div>
 
           {/* -------- Preview Grid -------- */}
+          {/* La grilla solo se muestra cuando hay archivos seleccionados.
+              Usa `previews` (no los File reales) para renderizar miniaturas locales.
+              Cada preview tiene: { url: blob URL temporal, isVideo, name }.
+              `previews` y `selectedFiles` se mantienen en el mismo orden, por eso
+              comparten índice. */}
           {previews.length > 0 && (
             <div>
+              {/* Cabecera: contador de seleccionados + acción para limpiar todo */}
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs text-slate-600 font-medium">
                   Selected ({previews.length})
@@ -181,6 +187,8 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
 
                 <button
                   onClick={() => {
+                    // Revoca cada blob URL antes de vaciar para liberar memoria
+                    // (el navegador retiene el blob mientras exista su URL).
                     previews.forEach((p) => URL.revokeObjectURL(p.url));
                     setSelectedFiles([]);
                     setPreviews([]);
@@ -191,13 +199,17 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
                 </button>
               </div>
 
+              {/* Cuadrícula de miniaturas: 4 columnas, con scroll si supera el alto máximo */}
               <div className="grid grid-cols-4 gap-3 max-h-48 overflow-y-auto p-1">
                 {previews.map((preview, idx) => (
                   <div
                     key={idx}
+                    // `group` permite mostrar el botón de borrar solo al hacer hover
                     className="relative group aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100"
                   >
                     {preview.isVideo ? (
+                      // Miniatura de vídeo: se usa el propio <video> como preview (muted)
+                      // y se superpone una etiqueta identificadora.
                       <div className="size-full relative bg-slate-900 flex items-center justify-center">
                         <video
                           src={preview.url}
@@ -212,6 +224,7 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
                         </div>
                       </div>
                     ) : (
+                      // Miniatura de imagen: se muestra directamente desde la blob URL local
                       <img
                         src={preview.url}
                         alt=""
@@ -219,6 +232,10 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
                       />
                     )}
 
+                    {/* Botón para quitar un archivo individual:
+                        - stopPropagation evita disparar clicks del contenedor padre.
+                        - removeFile(idx) revoca la URL y elimina el mismo índice
+                          en previews y selectedFiles para mantenerlos sincronizados. */}
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
