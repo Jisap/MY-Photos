@@ -5,12 +5,13 @@ import { FilmIcon, ImageIcon, Upload } from "lucide-react";
 import { TailSpin } from "react-loader-spinner";
 import PhotoGrid from "../components/photos/PhotoGrid";
 import PhotoLightbox from "../components/photos/PhotoLightbox";
+import { USE_DUMMY_DATA } from "../config/media";
 
 /**
  * Página principal de fotos y vídeos.
- * - Carga/filtra medios (actualmente mock con DUMMY_MEDIA).
+ * - Carga/filtra medios: usa datos dummy o (pendiente) API/ImageKit según config.
  * - Permite filtrar por tipo (all/image/video) y buscar (searchQuery desde el layout).
- * - Gestiona selección múltiple y la foto activa para el lightbox (UI pendiente).
+ * - Gestiona selección múltiple y la foto activa para el lightbox.
  */
 const PhotosPage = () => {
   // Contexto expuesto por AppLayout (Outlet): búsqueda y acciones compartidas.
@@ -23,17 +24,38 @@ const PhotosPage = () => {
   const [filterType, setFilterType] = useState("all"); // filtro activo: "all" | "image" | "video"
   const [activePhoto, setActivePhoto] = useState(null); // elemento abierto en el lightbox (UI pendiente)
 
-  // Carga simulada (mock): reemplazar por llamada real a la API usando searchQuery/filterType.
-  const fetchPhotos = async () => {
-    setTimeout(() => {
-      setPhotos(DUMMY_MEDIA);
-      setLoading(false);
-    }, 1000);
-  };
-
   // Recarga la lista cuando cambia la búsqueda o el filtro de tipo.
+  // Alterna entre modo dummy (local) y modo real (API/ImageKit) según src/config/media.js.
   useEffect(() => {
-    fetchPhotos();
+    let cancelled = false;
+
+    const load = async () => {
+      setLoading(true);
+      try {
+        if (USE_DUMMY_DATA) {
+          // Modo dummy: simula latencia y carga datos locales.
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          if (!cancelled) setPhotos(DUMMY_MEDIA);
+          return;
+        }
+
+        // Modo real (ImageKit/API): implementar aquí el fetch real usando searchQuery y filterType.
+        // Ejemplo futuro:
+        // const res = await api.get('/media', { params: { q: searchQuery, type: filterType } });
+        // if (!cancelled) setPhotos(res.data.media);
+        if (!cancelled) setPhotos([]);
+      } catch (error) {
+        console.error(error);
+        if (!cancelled) setPhotos([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    load();
+    return () => {
+      cancelled = true;
+    };
   }, [searchQuery, filterType]);
 
   // Alterna la selección de una foto por id (la añade o la quita de selectedIds).

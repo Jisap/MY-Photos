@@ -1,6 +1,7 @@
 import { CheckIcon, PlayIcon, StarIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { TailSpin } from "react-loader-spinner";
+import MediaImage from "./MediaImage";
 
 /**
  * Tarjeta de miniatura para una foto o vídeo.
@@ -51,8 +52,8 @@ const PhotoCard = ({
           </div>
         )}
 
-        {/* Miniatura (usa thumbnailUrl si existe; si no, la url original) */}
-        <img
+        {/* Miniatura (usa thumbnailUrl si existe; si no, la url original). Alterna nativo/ImageKit según config. */}
+        <MediaImage
           src={photo.thumbnailUrl || photo.url}
           alt={photo.title}
           loading="lazy"

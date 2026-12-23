@@ -14,6 +14,8 @@ import {
   Film,
   SparkleIcon,
 } from "lucide-react";
+import { Image, Video } from "@imagekit/react";
+import { isImageKitEnabled, IMAGEKIT_URL_ENDPOINT } from "../../config/media";
 
 /**
  * Lightbox para ver fotos/vídeos en pantalla completa.
@@ -198,16 +200,39 @@ const PhotoLightbox = ({
               key={activePhoto._id}
               className="w-full max-w-4xl max-h-[82vh] flex items-center justify-center overflow-hidden rounded-2xl shadow-2xl bg-black"
             >
-              <video
-                src={activePhoto.url}
-                poster={activePhoto.thumbnailUrl || undefined}
-                controls
-                autoPlay
-                playsInline
-                className="max-w-full max-h-[80vh] rounded-xl outline-none"
-              />
+              {/* Alterna Video de ImageKit / <video> nativo según configuración. */}
+              {isImageKitEnabled ? (
+                <Video
+                  urlEndpoint={IMAGEKIT_URL_ENDPOINT}
+                  src={activePhoto.url}
+                  poster={activePhoto.thumbnailUrl || undefined}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="max-w-full max-h-[80vh] rounded-xl outline-none"
+                />
+              ) : (
+                <video
+                  src={activePhoto.url}
+                  poster={activePhoto.thumbnailUrl || undefined}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="max-w-full max-h-[80vh] rounded-xl outline-none"
+                />
+              )}
             </div>
+          ) : isImageKitEnabled ? (
+            // Imagen con optimización/transformaciones de ImageKit.
+            <Image
+              key={activePhoto._id}
+              urlEndpoint={IMAGEKIT_URL_ENDPOINT}
+              src={activePhoto.url}
+              alt={activePhoto.title}
+              className="max-w-full max-h-full object-contain rounded-lg transition-all duration-200"
+            />
           ) : (
+            // Imagen nativa (modo dummy/local).
             <img
               key={activePhoto._id}
               src={activePhoto.url}
