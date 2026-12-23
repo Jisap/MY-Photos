@@ -32,9 +32,27 @@ const PhotosPage = () => {
   // Alterna la selección de una foto por id (la añade o la quita de selectedIds).
   const toggleSelect = (id) => {
     setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+      prev.includes(id)                       // si el estado anterior incluye el id
+        ? prev.filter((item) => item !== id)  // lo quita
+        : [...prev, id],                      // sino lo añade
     );
   };
+
+  const toggleFavorite = async (id) => {
+    console.log(id)
+  }
+
+  const handleTrash = async (id) => {
+    console.log(id)
+  }
+
+  const handleBulkFavorite = async (id) => {
+    console.log(selectedIds)
+  }
+
+  const handleBulkTrash = async () => {
+    console.log(selectedIds)
+  }
 
   // Alterna favorito en backend y sincroniza el cambio en la lista local y en el lightbox activo.
   // Nota: `toggleFavorite` (API) aún no está importado/implementado en este módulo.
@@ -90,22 +108,20 @@ const PhotosPage = () => {
           <div className="flex items-center bg-slate-100 p-1 rounded-full text-xs font-medium text-slate-600">
             <button
               onClick={() => setFilterType("all")}
-              className={`px-3 py-1 rounded-full transition cursor-pointer ${
-                filterType === "all"
+              className={`px-3 py-1 rounded-full transition cursor-pointer ${filterType === "all"
                   ? "bg-white text-slate-900 font-semibold"
                   : "hover:text-slate-900"
-              }`}
+                }`}
             >
               All
             </button>
 
             <button
               onClick={() => setFilterType("image")}
-              className={`flex items-center gap-1 px-3 py-1 rounded-full transition cursor-pointer ${
-                filterType === "image"
+              className={`flex items-center gap-1 px-3 py-1 rounded-full transition cursor-pointer ${filterType === "image"
                   ? "bg-white text-slate-900 font-semibold"
                   : "hover:text-slate-900"
-              }`}
+                }`}
             >
               <ImageIcon className="size-3" />
               <span>Photos</span>
@@ -113,11 +129,10 @@ const PhotosPage = () => {
 
             <button
               onClick={() => setFilterType("video")}
-              className={`flex items-center gap-1 px-3 py-1 rounded-full transition cursor-pointer ${
-                filterType === "video"
+              className={`flex items-center gap-1 px-3 py-1 rounded-full transition cursor-pointer ${filterType === "video"
                   ? "bg-white text-slate-900 font-semibold"
                   : "hover:text-slate-900"
-              }`}
+                }`}
             >
               <FilmIcon className="size-3" />
               <span>Videos</span>
