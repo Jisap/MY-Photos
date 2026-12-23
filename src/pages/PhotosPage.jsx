@@ -6,6 +6,7 @@ import { TailSpin } from "react-loader-spinner";
 import PhotoGrid from "../components/photos/PhotoGrid";
 import PhotoLightbox from "../components/photos/PhotoLightbox";
 import { USE_DUMMY_DATA } from "../config/media";
+import BulkSelectionBar from "../components/photos/BulkSelectionBar";
 
 /**
  * Página principal de fotos y vídeos.
@@ -250,6 +251,14 @@ const PhotosPage = () => {
         onAddToAlbum={(photo) => {
           openCreateAlbum?.(photo._id);
         }}
+      />
+
+      <BulkSelectionBar
+        count={selectedIds.length}
+        onClear={() => setSelectedIds([])}
+        onFavorite={handleBulkFavorite}
+        onAddToAlbum={() => openCreateAlbum?.(selectedIds)}
+        onTrash={handleBulkTrash}
       />
     </div>
   );
