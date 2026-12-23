@@ -1,5 +1,6 @@
 import { CheckCircle2Icon } from "lucide-react";
 import { useMemo } from "react";
+import PhotoCard from "./PhotoCard";
 
 const PhotoGrid = ({
   photos = [],
@@ -105,30 +106,49 @@ const PhotoGrid = ({
                 onClick={() => selectGroup(groupPhotos)}
                 className={`
                   group/btn flex items-center gap-2 text-sm font-medium tracking-tight transition cursor-pointer 
-                    ${
-                      isGroupAllSelected
-                        ? "text-cyan-600"
-                        : "text-slate-800 hover:text-cyan-600"
-                    }`}
+                    ${isGroupAllSelected
+                    ? "text-cyan-600"
+                    : "text-slate-800 hover:text-cyan-600"
+                  }`}
                 title="Select all in this day"
               >
                 {/* Indicador visual (check) que refleja si el grupo completo está seleccionado */}
                 <span className="size-5 rounded-full border border-slate-300 group-hover/btn:border-cyan-500 flex items-center justify-center text-xs">
                   <CheckCircle2Icon
                     className={`size-4 transition 
-                      ${
-                        isGroupAllSelected
-                          ? "text-cyan-600 fill-cyan-100"
-                          : "text-transparent group-hover/btn:text-slate-300"
+                      ${isGroupAllSelected
+                        ? "text-cyan-600 fill-cyan-100"
+                        : "text-transparent group-hover/btn:text-slate-300"
                       }`}
                   />
                 </span>
 
                 <span>{dateLabel}</span>
               </button>
+
+              <span className="text-xs text-slate-400 font-medium">
+                ({groupPhotos.length})
+              </span>
             </div>
 
-            {/* Media Grid (pendiente): aquí irán las miniaturas del grupo (groupPhotos) */}
+            {/* Media Grid: aquí irán las miniaturas del grupo (groupPhotos) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+              {groupPhotos.map((photo) => (
+                <PhotoCard
+                  key={photo._id}
+                  photo={photo}
+                  isSelected={selectedIds.includes(photo._id)}
+                  onToggleSelect={() => onToggleSelect(photo._id)}
+                  onToggleFavorite={() => onToggleFavorite(photo._id)}
+                  onClick={() => onSelectPhoto(photo)}
+                  onRemoveFromAlbum={
+                    onRemoveFromAlbum
+                      ? () => onRemoveFromAlbum(photo._id)
+                      : undefined
+                  }
+                />
+              ))}
+            </div>
           </div>
         );
       })}

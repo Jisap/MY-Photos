@@ -109,8 +109,8 @@ const PhotosPage = () => {
             <button
               onClick={() => setFilterType("all")}
               className={`px-3 py-1 rounded-full transition cursor-pointer ${filterType === "all"
-                  ? "bg-white text-slate-900 font-semibold"
-                  : "hover:text-slate-900"
+                ? "bg-white text-slate-900 font-semibold"
+                : "hover:text-slate-900"
                 }`}
             >
               All
@@ -119,8 +119,8 @@ const PhotosPage = () => {
             <button
               onClick={() => setFilterType("image")}
               className={`flex items-center gap-1 px-3 py-1 rounded-full transition cursor-pointer ${filterType === "image"
-                  ? "bg-white text-slate-900 font-semibold"
-                  : "hover:text-slate-900"
+                ? "bg-white text-slate-900 font-semibold"
+                : "hover:text-slate-900"
                 }`}
             >
               <ImageIcon className="size-3" />
@@ -130,8 +130,8 @@ const PhotosPage = () => {
             <button
               onClick={() => setFilterType("video")}
               className={`flex items-center gap-1 px-3 py-1 rounded-full transition cursor-pointer ${filterType === "video"
-                  ? "bg-white text-slate-900 font-semibold"
-                  : "hover:text-slate-900"
+                ? "bg-white text-slate-900 font-semibold"
+                : "hover:text-slate-900"
                 }`}
             >
               <FilmIcon className="size-3" />
@@ -186,6 +186,7 @@ const PhotosPage = () => {
             onSelectPhoto={(photo) => setActivePhoto(photo)}
           />
           {/* photolightbox */}
+
           {/* bulkselectionbar */}
         </>
       )}
