@@ -6,6 +6,11 @@ import MediaImage from "./MediaImage";
 /**
  * Tarjeta de miniatura para una foto o vídeo.
  *
+ * Renderizado de la imagen:
+ * - Usa <MediaImage>, que alterna automáticamente entre <Image> de ImageKit y <img> nativo
+ *   según la configuración en src/config/media.js (dummy/local vs ImageKit).
+ * - Por eso este componente no importa ImageKit directamente: la decisión queda centralizada.
+ *
  * Props:
  * - photo: medio a renderizar ({ _id, url, thumbnailUrl, title, mediaType, format, isFavorite }).
  * - isSelected: indica si el medio está seleccionado.

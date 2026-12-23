@@ -20,6 +20,15 @@ import { isImageKitEnabled, IMAGEKIT_URL_ENDPOINT } from "../../config/media";
 /**
  * Lightbox para ver fotos/vídeos en pantalla completa.
  *
+ * Soporta dos modos de renderizado de medios (controlados por src/config/media.js):
+ * - ImageKit habilitado: usa <Image> / <Video> de @imagekit/react, lo que permite
+ *   optimización/transformaciones desde el endpoint de ImageKit.
+ * - Dummy/local (o sin endpoint): usa <img> / <video> nativos con la URL tal cual.
+ *
+ * Implicación: en modo ImageKit, `src` debe ser la ruta/URL que ImageKit espera
+ * (normalmente la ruta del asset dentro del endpoint). En modo dummy, `src` es la
+ * URL local (p. ej. "/images/..."). La estructura del objeto `photo` es la misma.
+ *
  * Props:
  * - photos: lista completa de medios (para navegar prev/next).
  * - currentPhoto: medio actualmente abierto; si es null, no se renderiza.
@@ -37,7 +46,10 @@ const PhotoLightbox = ({
   onAddToAlbum,
 }) => {
   const [showInfo, setShowInfo] = useState(false); // muestra/oculta el panel de detalles
-  // Índice del medio activo dentro de `photos` (se inicializa al montar; el padre remonta con `key` al abrir).
+  // Índice del medio activo dentro de `photos`.
+  // Se inicializa al montar: el padre (PhotosPage) remonta este componente con
+  // `key={activePhoto._id}` al abrir/cambiar de foto, así el índice arranca correcto
+  // sin necesidad de sincronizar estado dentro de un effect.
   const [currentIndex, setCurrentIndex] = useState(() => {
     if (!currentPhoto) return -1;
     const idx = photos.findIndex((p) => p._id === currentPhoto._id);
@@ -54,7 +66,8 @@ const PhotoLightbox = ({
     setCurrentIndex((prev) => (prev < photos.length - 1 ? prev + 1 : 0));
   }, [photos.length]);
 
-  // Atajos de teclado: Esc cerrar, flechas navegar.
+  // Atajos de teclado globales mientras el lightbox está abierto.
+  // Nota: se suscribe en window y se limpia al desmontar/cambiar dependencias.
   useEffect(() => {
     if (!currentPhoto) return;
 
@@ -73,9 +86,10 @@ const PhotoLightbox = ({
     return null;
   }
 
+  // Foto/vídeo que se muestra actualmente (derivado del índice).
   const activePhoto = photos[currentIndex];
 
-  // Determina si el medio activo es vídeo.
+  // Determina si el medio activo es vídeo (soporta distintos orígenes de metadatos).
   const isVideo =
     activePhoto.mediaType === "video" ||
     activePhoto.format === "mp4" ||
@@ -83,7 +97,8 @@ const PhotoLightbox = ({
     activePhoto.format === "webm" ||
     activePhoto.url?.endsWith(".mp4");
 
-  // Descarga el archivo original.
+  // Descarga el archivo original usando la URL disponible.
+  // En modo ImageKit, la URL del asset puede ser la del endpoint/CDN.
   const handleDownload = () => {
     const link = document.createElement("a");
     link.href = activePhoto.url;
@@ -193,15 +208,18 @@ const PhotoLightbox = ({
           </button>
         )}
 
-        {/* Visor de imagen o vídeo */}
+        {/* Visor de imagen o vídeo.
+            Rama según: (1) si es vídeo y (2) si ImageKit está habilitado.
+            - ImageKit: <Image>/<Video> aplican optimización/entrega desde el endpoint.
+            - Dummy/local: <img>/<video> nativos consumen la URL directamente. */}
         <div className="size-full p-4 flex items-center justify-center">
           {isVideo ? (
             <div
               key={activePhoto._id}
               className="w-full max-w-4xl max-h-[82vh] flex items-center justify-center overflow-hidden rounded-2xl shadow-2xl bg-black"
             >
-              {/* Alterna Video de ImageKit / <video> nativo según configuración. */}
               {isImageKitEnabled ? (
+                // Vídeo servido por ImageKit (requiere urlEndpoint configurado).
                 <Video
                   urlEndpoint={IMAGEKIT_URL_ENDPOINT}
                   src={activePhoto.url}
@@ -212,6 +230,7 @@ const PhotoLightbox = ({
                   className="max-w-full max-h-[80vh] rounded-xl outline-none"
                 />
               ) : (
+                // Fallback nativo para modo dummy/local o sin endpoint.
                 <video
                   src={activePhoto.url}
                   poster={activePhoto.thumbnailUrl || undefined}

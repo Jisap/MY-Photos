@@ -9,9 +9,17 @@ import { USE_DUMMY_DATA } from "../config/media";
 
 /**
  * Página principal de fotos y vídeos.
- * - Carga/filtra medios: usa datos dummy o (pendiente) API/ImageKit según config.
- * - Permite filtrar por tipo (all/image/video) y buscar (searchQuery desde el layout).
- * - Gestiona selección múltiple y la foto activa para el lightbox.
+ *
+ * Responsabilidades:
+ * - Cargar y mostrar medios (fotos/vídeos) según búsqueda y filtro de tipo.
+ * - Gestionar selección múltiple y la foto activa del lightbox.
+ *
+ * Modos de origen de datos (ver src/config/media.js):
+ * - Dummy/local (USE_DUMMY_DATA = true): carga DUMMY_MEDIA con una latencia simulada.
+ *   No requiere backend ni endpoint de ImageKit.
+ * - Real (USE_DUMMY_DATA = false): aquí debe ir el fetch a la API/ImageKit usando
+ *   `searchQuery` y `filterType`. El renderizado de imágenes/vídeos ya alterna
+ *   entre nativo e ImageKit mediante MediaImage/PhotoLightbox + la config.
  */
 const PhotosPage = () => {
   // Contexto expuesto por AppLayout (Outlet): búsqueda y acciones compartidas.
@@ -24,8 +32,8 @@ const PhotosPage = () => {
   const [filterType, setFilterType] = useState("all"); // filtro activo: "all" | "image" | "video"
   const [activePhoto, setActivePhoto] = useState(null); // elemento abierto en el lightbox (UI pendiente)
 
-  // Recarga la lista cuando cambia la búsqueda o el filtro de tipo.
-  // Alterna entre modo dummy (local) y modo real (API/ImageKit) según src/config/media.js.
+  // Efecto de carga/recarga: se ejecuta al montar y cuando cambia búsqueda o filtro.
+  // `cancelled` evita aplicar estado si el efecto se limpia antes de resolver (cambio rápido de filtros).
   useEffect(() => {
     let cancelled = false;
 
@@ -33,13 +41,15 @@ const PhotosPage = () => {
       setLoading(true);
       try {
         if (USE_DUMMY_DATA) {
-          // Modo dummy: simula latencia y carga datos locales.
+          // Modo dummy: simula latencia y usa el array local DUMMY_MEDIA.
           await new Promise((resolve) => setTimeout(resolve, 1000));
           if (!cancelled) setPhotos(DUMMY_MEDIA);
           return;
         }
 
-        // Modo real (ImageKit/API): implementar aquí el fetch real usando searchQuery y filterType.
+        // Modo real (ImageKit/API): punto único para integrar el backend.
+        // Usa `searchQuery` y `filterType` para pedir los medios filtrados.
+        // Importante: asignar solo si el efecto sigue vigente (!cancelled).
         // Ejemplo futuro:
         // const res = await api.get('/media', { params: { q: searchQuery, type: filterType } });
         // if (!cancelled) setPhotos(res.data.media);
@@ -48,11 +58,13 @@ const PhotosPage = () => {
         console.error(error);
         if (!cancelled) setPhotos([]);
       } finally {
+        // Apaga el loading salvo que el efecto ya se haya descartado.
         if (!cancelled) setLoading(false);
       }
     };
 
     load();
+    // Limpieza: marca el efecto como cancelado para ignorar respuestas tardías.
     return () => {
       cancelled = true;
     };
