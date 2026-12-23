@@ -145,12 +145,12 @@ const PhotoGrid = ({
                   key={photo._id}
                   photo={photo}
                   isSelected={selectedIds.includes(photo._id)}
-                  onToggleSelect={() => onToggleSelect(photo._id)}
-                  onToggleFavorite={() => onToggleFavorite(photo._id)}
-                  onClick={() => onSelectPhoto(photo)}
+                  onToggleSelect={() => onToggleSelect(photo._id)}     // Alterna la selección de una foto individual
+                  onToggleFavorite={() => onToggleFavorite(photo._id)} // Alterna el estado de favorito
+                  onClick={() => onSelectPhoto(photo)} // Abre el lightbox con la foto
                   onRemoveFromAlbum={
                     onRemoveFromAlbum
-                      ? () => onRemoveFromAlbum(photo._id)
+                      ? () => onRemoveFromAlbum(photo._id) // Opcional: permite quitar la foto del álbum
                       : undefined
                   }
                 />

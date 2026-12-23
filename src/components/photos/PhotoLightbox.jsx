@@ -1,0 +1,319 @@
+import { useState, useEffect, useCallback } from "react";
+import {
+  X,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  StarIcon,
+  InfoIcon,
+  Download,
+  Trash2,
+  FolderPlus,
+  Calendar,
+  HardDrive,
+  Maximize2,
+  Film,
+  SparkleIcon,
+} from "lucide-react";
+
+/**
+ * Lightbox para ver fotos/vídeos en pantalla completa.
+ *
+ * Props:
+ * - photos: lista completa de medios (para navegar prev/next).
+ * - currentPhoto: medio actualmente abierto; si es null, no se renderiza.
+ * - onClose: cierra el lightbox.
+ * - onToggleFavorite(id): alterna favorito del medio activo.
+ * - onTrashPhoto(id): mueve el medio activo a la papelera.
+ * - onAddToAlbum(photo): opcional; abre el flujo para agregar el medio a un álbum.
+ */
+const PhotoLightbox = ({
+  photos = [],
+  currentPhoto,
+  onClose,
+  onToggleFavorite,
+  onTrashPhoto,
+  onAddToAlbum,
+}) => {
+  const [showInfo, setShowInfo] = useState(false); // muestra/oculta el panel de detalles
+  // Índice del medio activo dentro de `photos` (se inicializa al montar; el padre remonta con `key` al abrir).
+  const [currentIndex, setCurrentIndex] = useState(() => {
+    if (!currentPhoto) return -1;
+    const idx = photos.findIndex((p) => p._id === currentPhoto._id);
+    return idx >= 0 ? idx : 0;
+  });
+
+  // Navega al medio anterior (cíclico).
+  const handlePrev = useCallback(() => {
+    setCurrentIndex((prev) => (prev > 0 ? prev - 1 : photos.length - 1));
+  }, [photos.length]);
+
+  // Navega al medio siguiente (cíclico).
+  const handleNext = useCallback(() => {
+    setCurrentIndex((prev) => (prev < photos.length - 1 ? prev + 1 : 0));
+  }, [photos.length]);
+
+  // Atajos de teclado: Esc cerrar, flechas navegar.
+  useEffect(() => {
+    if (!currentPhoto) return;
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowLeft") handlePrev();
+      if (e.key === "ArrowRight") handleNext();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [currentPhoto, handlePrev, handleNext, onClose]);
+
+  // No renderiza si no hay medio activo o el índice no es válido.
+  if (!currentPhoto || currentIndex < 0 || !photos[currentIndex]) {
+    return null;
+  }
+
+  const activePhoto = photos[currentIndex];
+
+  // Determina si el medio activo es vídeo.
+  const isVideo =
+    activePhoto.mediaType === "video" ||
+    activePhoto.format === "mp4" ||
+    activePhoto.format === "mov" ||
+    activePhoto.format === "webm" ||
+    activePhoto.url?.endsWith(".mp4");
+
+  // Descarga el archivo original.
+  const handleDownload = () => {
+    const link = document.createElement("a");
+    link.href = activePhoto.url;
+    link.download = `${activePhoto.title || "photo"}.${activePhoto.format || "jpg"}`;
+    link.target = "_blank";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Metadatos formateados para el panel de detalles.
+  const formattedSize = activePhoto.size
+    ? `${(activePhoto.size / (1024 * 1024)).toFixed(2)} MB`
+    : "Unknown";
+
+  const formattedDate = new Date(activePhoto.createdAt).toLocaleDateString(
+    "en-US",
+    {
+      weekday: "short",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    },
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex flex-col select-none transition-opacity duration-200">
+      {/* -------- Barra superior: título y acciones -------- */}
+      <div className="h-16 px-6 bg-linear-to-b from-black/60 to-transparent flex items-center justify-between text-white shrink-0 z-20">
+        <div className="flex items-center gap-4">
+          <button
+            onClick={onClose}
+            className="p-2 hover:bg-white/20 rounded-full transition cursor-pointer text-white"
+            title="Close (Esc)"
+          >
+            <X className="size-5" />
+          </button>
+          <div>
+            <h3 className="text-sm font-semibold truncate max-w-sm">
+              {activePhoto.title}
+            </h3>
+            <p className="text-[11px] text-white/70">
+              {currentIndex + 1} of {photos.length}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => onToggleFavorite(activePhoto._id)}
+            className={`p-2.5 hover:bg-white/20 rounded-full! transition cursor-pointer text-white ${activePhoto.isFavorite ? "bg-cyan-400 text-slate-900" : ""}`}
+            title="Favorite"
+          >
+            <StarIcon
+              className={`size-5 ${activePhoto.isFavorite ? "fill-white" : ""}`}
+            />
+          </button>
+
+          {onAddToAlbum && (
+            <button
+              onClick={() => onAddToAlbum(activePhoto)}
+              className="p-2.5 hover:bg-white/20 rounded-full transition cursor-pointer text-white"
+              title="Add to Album"
+            >
+              <FolderPlus className="size-5" />
+            </button>
+          )}
+
+          <button
+            onClick={handleDownload}
+            className="p-2.5 hover:bg-white/20 rounded-full transition cursor-pointer text-white"
+            title="Download"
+          >
+            <Download className="size-5" />
+          </button>
+
+          <button
+            onClick={() => setShowInfo((v) => !v)}
+            className={`p-2.5 hover:bg-white/20 rounded-full transition cursor-pointer text-white ${showInfo ? "bg-white/30" : ""}`}
+            title="Photo details"
+          >
+            <InfoIcon className="size-5" />
+          </button>
+
+          <button
+            onClick={() => onTrashPhoto(activePhoto._id)}
+            className="p-2.5 hover:bg-white/20 rounded-full transition cursor-pointer text-white"
+            title="Move to trash"
+          >
+            <Trash2 className="size-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* -------- Área central: visor y navegación -------- */}
+      <div className="flex-1 relative flex items-center justify-center overflow-hidden">
+        {/* Botón anterior */}
+        {photos.length > 1 && (
+          <button
+            onClick={handlePrev}
+            className="absolute p-3 bg-black/40 hover:bg-black/70 text-white rounded-full transition cursor-pointer z-10 left-4"
+            title="Previous photo"
+          >
+            <ChevronLeftIcon className="size-6" />
+          </button>
+        )}
+
+        {/* Visor de imagen o vídeo */}
+        <div className="size-full p-4 flex items-center justify-center">
+          {isVideo ? (
+            <div
+              key={activePhoto._id}
+              className="w-full max-w-4xl max-h-[82vh] flex items-center justify-center overflow-hidden rounded-2xl shadow-2xl bg-black"
+            >
+              <video
+                src={activePhoto.url}
+                poster={activePhoto.thumbnailUrl || undefined}
+                controls
+                autoPlay
+                playsInline
+                className="max-w-full max-h-[80vh] rounded-xl outline-none"
+              />
+            </div>
+          ) : (
+            <img
+              key={activePhoto._id}
+              src={activePhoto.url}
+              alt={activePhoto.title}
+              className="max-w-full max-h-full object-contain rounded-lg transition-all duration-200"
+            />
+          )}
+        </div>
+
+        {/* Botón siguiente */}
+        {photos.length > 1 && (
+          <button
+            onClick={handleNext}
+            className="absolute p-3 bg-black/40 hover:bg-black/70 text-white rounded-full transition cursor-pointer z-10 right-4"
+            title="Next"
+          >
+            <ChevronRightIcon className="size-6" />
+          </button>
+        )}
+
+        {/* Panel lateral de detalles */}
+        {showInfo && (
+          <aside className="absolute right-0 top-0 bottom-0 w-80 bg-white text-slate-800 p-6 overflow-y-auto transition-transform duration-200 z-30">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <h4 className="text-slate-800">Media Details</h4>
+              <button
+                onClick={() => setShowInfo(false)}
+                className="p-1 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="space-y-5 pt-4 text-sm">
+              <div className="flex gap-2">
+                <span className="text-sm text-slate-500">Title :</span>
+                <p className="text-slate-800 mt-0.5">{activePhoto.title}</p>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <Film className="size-4 text-blue-500 shrink-0 mt-0.5" />
+                <div>
+                  <span className="text-xs text-slate-500">Media Type</span>
+                  <p className="text-slate-700 text-xs mt-0.5 capitalize">
+                    {activePhoto.mediaType ||
+                      (isVideo ? "video" : "photo")}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <Calendar className="size-4 text-cyan-500 shrink-0 mt-0.5" />
+                <div>
+                  <span className="text-xs text-slate-500">Date & Time</span>
+                  <p className="text-slate-700 text-xs mt-0.5">
+                    {formattedDate}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <HardDrive className="size-4 text-blue-500 shrink-0 mt-0.5" />
+                <div>
+                  <span className="text-xs text-slate-500">
+                    File Size & Format
+                  </span>
+                  <p className="text-slate-700 text-xs mt-0.5 capitalize">
+                    {formattedSize} - <span>{activePhoto.format || activePhoto.mediaType}</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <Maximize2 className="size-4 text-cyan-500 shrink-0 mt-0.5" />
+                <div>
+                  <span className="text-xs text-slate-500">Dimensions</span>
+                  <p className="text-slate-700 text-xs mt-0.5">
+                    {activePhoto.width || 1920} x {activePhoto.height || 1080} px
+                  </p>
+                </div>
+              </div>
+
+              {activePhoto.objects && activePhoto.objects.length > 0 && (
+                <div className="flex items-start gap-3">
+                  <SparkleIcon className="size-4 text-blue-600 shrink-0" />
+                  <div>
+                    <p className="text-xs text-slate-500">Image Objects</p>
+                    <div className="flex flex-wrap gap-2 mt-4">
+                      {activePhoto.objects.map((obj, i) => (
+                        <span
+                          key={i}
+                          className="px-2 py-0.5 border border-blue-100 bg-blue-50 text-blue-700 rounded text-xs"
+                        >
+                          {obj}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default PhotoLightbox;

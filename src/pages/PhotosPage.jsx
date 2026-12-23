@@ -4,6 +4,7 @@ import { useOutletContext } from "react-router-dom";
 import { FilmIcon, ImageIcon, Upload } from "lucide-react";
 import { TailSpin } from "react-loader-spinner";
 import PhotoGrid from "../components/photos/PhotoGrid";
+import PhotoLightbox from "../components/photos/PhotoLightbox";
 
 /**
  * Página principal de fotos y vídeos.
@@ -50,9 +51,12 @@ const PhotosPage = () => {
     console.log(id);
   };
 
-  // Mueve un medio a la papelera.
+  // Mueve un medio a la papelera (stub local: lo quita de la lista y cierra el lightbox si estaba abierto).
   const handleTrash = async (id) => {
     console.log(id);
+    setPhotos((prev) => prev.filter((p) => p._id !== id));
+    setSelectedIds((prev) => prev.filter((sid) => sid !== id));
+    setActivePhoto((prev) => (prev && prev._id === id ? null : prev));
   };
 
   // Marca como favoritos los medios seleccionados (acción masiva).
@@ -66,32 +70,30 @@ const PhotosPage = () => {
   };
 
   // Alterna favorito y sincroniza el resultado en la lista local y en el lightbox activo.
-  // Nota: requiere que `toggleFavorite` consulte la API y devuelva { media: { isFavorite } }.
+  // Nota: si `toggleFavorite` (API) no devuelve respuesta (stub), se alterna localmente.
   const updateFavorite = async (id) => {
     try {
       const res = await toggleFavorite(id);
-      const updated = res.media;
+      // Usa el valor de la API si existe; si no, invierte el favorito localmente.
+      const current = photos.find((p) => p._id === id);
+      const nextFavorite = res?.media?.isFavorite ?? !current?.isFavorite;
 
       // Refleja el nuevo estado de favorito en la grilla.
       setPhotos((prev) =>
-        prev.map((p) =>
-          p._id === id ? { ...p, isFavorite: updated.isFavorite } : p,
-        ),
+        prev.map((p) => (p._id === id ? { ...p, isFavorite: nextFavorite } : p)),
       );
 
       // Si la foto actual del lightbox es la misma, también la actualiza.
-      if (activePhoto && activePhoto._id === id) {
-        setActivePhoto({ ...activePhoto, isFavorite: updated.isFavorite });
-      }
+      setActivePhoto((prev) =>
+        prev && prev._id === id ? { ...prev, isFavorite: nextFavorite } : prev,
+      );
     } catch (error) {
       console.error(error);
     }
   };
 
-  // TODO (WIP): se conectarán al crear álbum desde selección y al lightbox/barra de acciones masivas.
+  // TODO (WIP): conectar con la API/flujo real de álbumes y acciones masivas.
   void openCreateAlbum;
-  void setSelectedIds;
-  void handleTrash;
   void handleBulkFavorite;
   void handleBulkTrash;
 
@@ -202,6 +204,19 @@ const PhotosPage = () => {
           {/* TODO: BulkSelectionBar (acciones masivas sobre selectedIds) */}
         </>
       )}
+
+      {/* Lightbox: se remonta (key) al cambiar la foto activa para reiniciar el índice interno */}
+      <PhotoLightbox
+        key={activePhoto?._id ?? "lightbox-closed"}
+        photos={photos}
+        currentPhoto={activePhoto}
+        onClose={() => setActivePhoto(null)}
+        onToggleFavorite={updateFavorite}
+        onTrashPhoto={handleTrash}
+        onAddToAlbum={(photo) => {
+          openCreateAlbum?.(photo._id);
+        }}
+      />
     </div>
   );
 };
