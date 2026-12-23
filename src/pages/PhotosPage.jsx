@@ -5,6 +5,12 @@ import { FilmIcon, ImageIcon, Upload } from "lucide-react";
 import { TailSpin } from "react-loader-spinner";
 import PhotoGrid from "../components/photos/PhotoGrid";
 
+/**
+ * Página principal de fotos y vídeos.
+ * - Carga/filtra medios (actualmente mock con DUMMY_MEDIA).
+ * - Permite filtrar por tipo (all/image/video) y buscar (searchQuery desde el layout).
+ * - Gestiona selección múltiple y la foto activa para el lightbox (UI pendiente).
+ */
 const PhotosPage = () => {
   // Contexto expuesto por AppLayout (Outlet): búsqueda y acciones compartidas.
   const { searchQuery, onOpenUpload, openCreateAlbum } = useOutletContext();
@@ -14,7 +20,7 @@ const PhotosPage = () => {
   const [loading, setLoading] = useState(true); // controla el estado de carga
   const [selectedIds, setSelectedIds] = useState([]); // ids marcados para selección múltiple
   const [filterType, setFilterType] = useState("all"); // filtro activo: "all" | "image" | "video"
-  const [activePhoto, setActivePhoto] = useState(null); // elemento abierto en el lightbox
+  const [activePhoto, setActivePhoto] = useState(null); // elemento abierto en el lightbox (UI pendiente)
 
   // Carga simulada (mock): reemplazar por llamada real a la API usando searchQuery/filterType.
   const fetchPhotos = async () => {
@@ -32,30 +38,35 @@ const PhotosPage = () => {
   // Alterna la selección de una foto por id (la añade o la quita de selectedIds).
   const toggleSelect = (id) => {
     setSelectedIds((prev) =>
-      prev.includes(id)                       // si el estado anterior incluye el id
-        ? prev.filter((item) => item !== id)  // lo quita
-        : [...prev, id],                      // sino lo añade
+      prev.includes(id) // si el id ya estaba seleccionado...
+        ? prev.filter((item) => item !== id) // ...lo quita
+        : [...prev, id], // ...si no, lo añade
     );
   };
 
+  // --- Acciones (stubs): pendientes de conectar con la API real ---
+  // Alterna el favorito de un medio. Debe devolver { media } con el estado actualizado.
   const toggleFavorite = async (id) => {
-    console.log(id)
-  }
+    console.log(id);
+  };
 
+  // Mueve un medio a la papelera.
   const handleTrash = async (id) => {
-    console.log(id)
-  }
+    console.log(id);
+  };
 
-  const handleBulkFavorite = async (id) => {
-    console.log(selectedIds)
-  }
+  // Marca como favoritos los medios seleccionados (acción masiva).
+  const handleBulkFavorite = async () => {
+    console.log(selectedIds);
+  };
 
+  // Mueve a la papelera los medios seleccionados (acción masiva).
   const handleBulkTrash = async () => {
-    console.log(selectedIds)
-  }
+    console.log(selectedIds);
+  };
 
-  // Alterna favorito en backend y sincroniza el cambio en la lista local y en el lightbox activo.
-  // Nota: `toggleFavorite` (API) aún no está importado/implementado en este módulo.
+  // Alterna favorito y sincroniza el resultado en la lista local y en el lightbox activo.
+  // Nota: requiere que `toggleFavorite` consulte la API y devuelva { media: { isFavorite } }.
   const updateFavorite = async (id) => {
     try {
       const res = await toggleFavorite(id);
@@ -77,15 +88,18 @@ const PhotosPage = () => {
     }
   };
 
-  // TODO (WIP): se usarán al implementar crear álbum desde selección y el lightbox.
+  // TODO (WIP): se conectarán al crear álbum desde selección y al lightbox/barra de acciones masivas.
   void openCreateAlbum;
   void setSelectedIds;
+  void handleTrash;
+  void handleBulkFavorite;
+  void handleBulkTrash;
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
-      {/* -------- Header Information -------- */}
+      {/* -------- Header: título, contador y filtros -------- */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/60">
-        {/* -------- Left -------- */}
+        {/* Lado izquierdo: título y descripción */}
         <div>
           <h2>
             Photos & Videos
@@ -102,8 +116,7 @@ const PhotosPage = () => {
           </p>
         </div>
 
-        {/* -------- Right -------- */}
-        {/* Filtros por tipo: actualizan filterType, lo que dispara el refetch. */}
+        {/* Lado derecho: filtros por tipo (disparan refetch al cambiar filterType) */}
         <div className="flex items-center gap-2.5">
           <div className="flex items-center bg-slate-100 p-1 rounded-full text-xs font-medium text-slate-600">
             <button
@@ -141,8 +154,7 @@ const PhotosPage = () => {
         </div>
       </div>
 
-      {/* -------- Media Content -------- */}
-      {/* Estados de UI: cargando -> vacío (con CTA de subida) -> contenido. */}
+      {/* -------- Contenido: carga / vacío / grilla -------- */}
       {loading ? (
         // Estado de carga
         <div className="flex justify-center items-center py-20">
@@ -185,9 +197,9 @@ const PhotosPage = () => {
             onToggleFavorite={updateFavorite}
             onSelectPhoto={(photo) => setActivePhoto(photo)}
           />
-          {/* photolightbox */}
+          {/* TODO: PhotoLightbox (usar activePhoto) */}
 
-          {/* bulkselectionbar */}
+          {/* TODO: BulkSelectionBar (acciones masivas sobre selectedIds) */}
         </>
       )}
     </div>

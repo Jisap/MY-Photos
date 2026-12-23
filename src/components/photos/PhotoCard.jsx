@@ -1,7 +1,18 @@
-import { CheckIcon, PlayIcon, StarIcon, XIcon } from 'lucide-react';
-import React, { useState } from 'react'
-import { TailSpin } from 'react-loader-spinner';
+import { CheckIcon, PlayIcon, StarIcon, XIcon } from "lucide-react";
+import { useState } from "react";
+import { TailSpin } from "react-loader-spinner";
 
+/**
+ * Tarjeta de miniatura para una foto o vídeo.
+ *
+ * Props:
+ * - photo: medio a renderizar ({ _id, url, thumbnailUrl, title, mediaType, format, isFavorite }).
+ * - isSelected: indica si el medio está seleccionado.
+ * - onToggleSelect: alterna la selección (se dispara desde el checkbox).
+ * - onToggleFavorite: alterna el estado de favorito.
+ * - onClick: abre el medio (p. ej. lightbox) al hacer click en la tarjeta.
+ * - onRemoveFromAlbum: opcional; si se pasa, muestra el botón para quitar del álbum.
+ */
 const PhotoCard = ({
   photo,
   isSelected,
@@ -10,9 +21,10 @@ const PhotoCard = ({
   onClick,
   onRemoveFromAlbum,
 }) => {
-
+  // Controla el placeholder de carga hasta que la miniatura termina de cargar.
   const [imgLoaded, setImgLoaded] = useState(false);
 
+  // Detecta si el medio es vídeo (por tipo, formato o extensión de la URL).
   const isVideo =
     photo.mediaType === "video" ||
     photo.format === "mp4" ||
@@ -25,7 +37,9 @@ const PhotoCard = ({
       onClick={onClick}
       className="group relative rounded-2xl overflow-hidden cursor-pointer select-none bg-slate-100 border border-slate-200/70 hover:border-cyan-300 transition-transform duration-200 ease-out"
     >
+      {/* Contenedor de la miniatura (relación 4:3) */}
       <div className="aspect-4/3 w-full relative overflow-hidden bg-slate-100">
+        {/* Spinner visible mientras la imagen no ha cargado */}
         {!imgLoaded && (
           <div className="absolute inset-0 bg-slate-200/80 flex items-center justify-center">
             <TailSpin
@@ -37,6 +51,7 @@ const PhotoCard = ({
           </div>
         )}
 
+        {/* Miniatura (usa thumbnailUrl si existe; si no, la url original) */}
         <img
           src={photo.thumbnailUrl || photo.url}
           alt={photo.title}
@@ -46,6 +61,7 @@ const PhotoCard = ({
             }`}
         />
 
+        {/* Badge de vídeo (solo para medios de tipo video) */}
         {isVideo && (
           <div className="absolute bottom-2.5 right-2.5 z-10 flex items-center gap-1 px-2 py-0.5 bg-black/70 backdrop-blur-xs text-white rounded-full text-[10px] font-medium pointer-events-none group-hover:opacity-0 transition-opacity">
             <PlayIcon
@@ -57,11 +73,13 @@ const PhotoCard = ({
           </div>
         )}
 
+        {/* Overlay de gradiente al hacer hover (mejora contraste de controles) */}
         <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none" />
 
+        {/* Botón de selección múltiple (esquina superior izquierda) */}
         <button
           onClick={(e) => {
-            e.stopPropagation();
+            e.stopPropagation(); // evita abrir el lightbox al seleccionar
             onToggleSelect(e);
           }}
           className={`absolute top-2.5 left-2.5 size-6 rounded-full! flex items-center justify-center transition-all cursor-pointer z-10 ${isSelected
@@ -72,7 +90,9 @@ const PhotoCard = ({
           <CheckIcon className={`size-3.5 ${isSelected ? "stroke-3" : ""}`} />
         </button>
 
+        {/* Acciones rápidas (esquina superior derecha): quitar de álbum / favorito */}
         <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10">
+          {/* Quitar del álbum (solo se muestra si el padre provee la acción) */}
           {onRemoveFromAlbum && (
             <button
               onClick={(e) => {
@@ -86,6 +106,7 @@ const PhotoCard = ({
             </button>
           )}
 
+          {/* Alternar favorito */}
           <button
             onClick={(e) => {
               e.stopPropagation();
@@ -107,7 +128,7 @@ const PhotoCard = ({
         </div>
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default PhotoCard
+export default PhotoCard;

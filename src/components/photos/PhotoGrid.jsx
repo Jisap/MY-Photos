@@ -2,6 +2,17 @@ import { CheckCircle2Icon } from "lucide-react";
 import { useMemo } from "react";
 import PhotoCard from "./PhotoCard";
 
+/**
+ * Grilla de fotos/vídeos agrupada por día.
+ *
+ * Props:
+ * - photos: array de medios a mostrar.
+ * - selectedIds: ids actualmente seleccionados (estado controlado por el padre).
+ * - onToggleSelect(id): alterna la selección de un medio.
+ * - onToggleFavorite(id): alterna favorito de un medio.
+ * - onSelectPhoto(photo): abre un medio (p. ej. en lightbox).
+ * - onRemoveFromAlbum(id): opcional; quita el medio del álbum actual.
+ */
 const PhotoGrid = ({
   photos = [],
   selectedIds = [],
@@ -85,11 +96,6 @@ const PhotoGrid = ({
     });
   };
 
-  // TODO (WIP): se usarán al implementar favorito, quitar de álbum y abrir el lightbox.
-  void onToggleFavorite;
-  void onRemoveFromAlbum;
-  void onSelectPhoto;
-
   return (
     <div className="space-y-8 pb-16">
       {Object.entries(grouped).map(([dateLabel, groupPhotos]) => {
@@ -100,7 +106,7 @@ const PhotoGrid = ({
 
         return (
           <div className="space-y-3" key={dateLabel}>
-            {/* Date Header: etiqueta del día + botón para seleccionar/deseleccionar todo el grupo */}
+            {/* Cabecera del grupo: etiqueta del día + acción para seleccionar/deseleccionar todo */}
             <div className="flex items-center gap-2 backdrop-blur-xs py-2 z-20">
               <button
                 onClick={() => selectGroup(groupPhotos)}
@@ -126,12 +132,13 @@ const PhotoGrid = ({
                 <span>{dateLabel}</span>
               </button>
 
+              {/* Cantidad de elementos en el grupo */}
               <span className="text-xs text-slate-400 font-medium">
                 ({groupPhotos.length})
               </span>
             </div>
 
-            {/* Media Grid: aquí irán las miniaturas del grupo (groupPhotos) */}
+            {/* Grilla de miniaturas del grupo */}
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
               {groupPhotos.map((photo) => (
                 <PhotoCard
