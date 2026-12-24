@@ -1,9 +1,20 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom';
 import { DUMMY_MEDIA } from '../assets/assets';
 import { TailSpin } from 'react-loader-spinner';
 import PhotoGrid from '../components/photos/PhotoGrid';
 import PhotoLightbox from '../components/photos/PhotoLightbox';
+
+// Copia local mutable de DUMMY_MEDIA para simular las mutations mientras no haya API.
+// Se mantiene fuera del componente para que los cambios (favorito/papelera) sobrevivan
+// a los refetches por searchQuery y a la navegación entre rutas.
+// Los 4 elementos del slice(5, 9) original son los favoritos iniciales.
+const localMedia = DUMMY_MEDIA.map((media, index) => ({
+  ...media,
+  isFavorite: index >= 5 && index < 9,
+  isTrash: false,
+  trashedAt: null,
+}));
 
 const FavoritesPage = () => {
 
@@ -14,15 +25,33 @@ const FavoritesPage = () => {
   const [selectedIds, setSelectedIds] = useState([]);
   const [activePhoto, setActivePhoto] = useState(null);
 
-  const fetchFavorites = async () => {
-    setTimeout(() => {
-      setPhotos(DUMMY_MEDIA.slice(5, 9))
-      setLoading(false)
-    }, 500)
-  }
-
   useEffect(() => {
-    fetchFavorites()
+    let cancelled = false;
+
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+
+      const query = searchQuery.trim().toLowerCase();
+      const favorites = localMedia.filter(
+        (p) =>
+          p.isFavorite &&
+          !p.isTrash &&
+          (!query ||
+            p.title.toLowerCase().includes(query) ||
+            p.objects?.some((obj) => obj.toLowerCase().includes(query))),
+      );
+
+      setPhotos(favorites.map((p) => ({ ...p })));
+      setSelectedIds((prev) =>
+        prev.filter((id) => favorites.some((p) => p._id === id)),
+      );
+      setLoading(false);
+    }, 500);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [searchQuery])
 
   const toggleSelect = (id) => {
@@ -31,32 +60,37 @@ const FavoritesPage = () => {
     );
   };
 
+  // Quita un medio de la vista (grilla, selección y lightbox) tras una mutation local.
+  const removeFromView = (id) => {
+    setPhotos((prev) => prev.filter((p) => p._id !== id));
+    setSelectedIds((prev) => prev.filter((sid) => sid !== id));
+    setActivePhoto(null);
+  };
+
+  // Simula toggleFavorite contra los datos locales: al quitar la estrella,
+  // el medio deja de ser favorito y sale de esta página.
   const updateFavorite = async (id) => {
-    try {
-      await toggleFavorite(id);
+    const media = localMedia.find((p) => p._id === id);
+    if (!media) return;
 
-      setPhotos((prev) => prev.filter((p) => p._id !== id));
+    media.isFavorite = !media.isFavorite;
 
-      if (activePhoto && activePhoto._id === id) {
-        setActivePhoto(null);
-      }
-    } catch {
-      //
+    if (!media.isFavorite) {
+      removeFromView(id);
     }
   };
 
+  // Simula updateMediaTrash contra los datos locales: marca el medio como
+  // eliminado y lo quita de la vista.
   const handleTrash = async (id) => {
-    try {
-      await updateMediaTrash(id);
+    const media = localMedia.find((p) => p._id === id);
+    if (!media) return;
 
-      setPhotos((prev) => prev.filter((p) => p._id !== id));
+    media.isTrash = true;
+    media.trashedAt = new Date().toISOString();
+    media.isFavorite = false;
 
-      if (activePhoto && activePhoto._id === id) {
-        setActivePhoto(null);
-      }
-    } catch {
-      //
-    }
+    removeFromView(id);
   };
 
   return (
@@ -107,6 +141,7 @@ const FavoritesPage = () => {
           />
 
           <PhotoLightbox
+            key={activePhoto?._id ?? "lightbox-closed"}
             photos={photos}
             currentPhoto={activePhoto}
             onClose={() => setActivePhoto(null)}
