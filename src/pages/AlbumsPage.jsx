@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { DUMMY_ALBUMS_DATA } from '../assets/assets';
 import { FolderHeartIcon, PlusIcon } from 'lucide-react';
+import { TailSpin } from 'react-loader-spinner';
 
 const AlbumsPage = () => {
 
@@ -48,6 +49,33 @@ const AlbumsPage = () => {
           <span>New Album</span>
         </button>
       </div>
+
+      {loading ? (
+        <div className="flex justify-center items-center py-20">
+          <TailSpin
+            height={40}
+            width={40}
+            color="#0891B2"
+            ariaLabel="loading"
+          />
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
+          {/* -------- Create New Album -------- */}
+          <div
+            onClick={() => openCreateAlbum?.()}
+            className="aspect-4/3 rounded-2xl border border-slate-300 hover:border-cyan-300 bg-white/70 p-4 flex flex-col items-center justify-center cursor-pointer transition-all"
+          >
+            <div className="size-12 rounded-2xl bg-cyan-50 text-cyan-600 flex items-center justify-center mb-4">
+              <PlusIcon className="size-6" />
+            </div>
+
+            <span className="text-sm text-slate-700 group-hover:text-cyan-600">
+              New Album
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
