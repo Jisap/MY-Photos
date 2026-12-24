@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { DUMMY_ALBUMS_DATA } from '../assets/assets';
-import { FolderHeartIcon, PlusIcon } from 'lucide-react';
+import { FolderHeartIcon, ImageIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { TailSpin } from 'react-loader-spinner';
 
 const AlbumsPage = () => {
@@ -74,6 +74,70 @@ const AlbumsPage = () => {
               New Album
             </span>
           </div>
+
+          {/* Album Cards */}
+          {albums.map((album) => {
+            const firstPhoto =
+              album.photos && album.photos.length > 0 ? album.photos[0] : null;
+
+            const coverUrl =
+              firstPhoto && typeof firstPhoto === "object"
+                ? firstPhoto.thumbnailUrl || firstPhoto.url
+                : null;
+
+            const photoCount = album.photos ? album.photos.length : 0;
+
+            return (
+              <div
+                key={album._id}
+                onClick={() => navigate(`/albums/${album._id}`)}
+                className="group aspect-4/3 relative rounded-2xl bg-white border border-slate-200/80 hover:border-cyan-300 transition-all duration-200 overflow-hidden cursor-pointer select-none flex flex-col"
+              >
+                {/* Cover Image */}
+                <div className="aspect-4/3 w-full bg-slate-100 relative overflow-hidden">
+                  {coverUrl ? (
+                    <img
+                      src={coverUrl}
+                      alt={album.title}
+                      className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="size-full flex flex-col items-center justify-center text-slate-300 bg-linear-to-br from-slate-100 to-slate-200/70">
+                      <ImageIcon className="size-10 mb-1" />
+
+                      <span className="text-[11px] font-medium text-slate-400">
+                        No photos yet
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* -------- Content Footer -------- */}
+                <div className="px-4 pb-3 py-2 flex items-center justify-between">
+                  <div className="truncate pr-2">
+                    <h4 className="text-slate-800 text-sm truncate group-hover:text-cyan-600 transition font-medium">
+                      {album.title}
+                    </h4>
+
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      {photoCount} {photoCount === 1 ? "item" : "items"}
+                    </p>
+                  </div>
+
+                  {/* -------- Action Buttons -------- */}
+                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">
+                    <button
+                      onClick={(e) => handleDeleteAlbum(e, album)}
+                      className="p-1.5 hover:bg-red-50 text-slate-400 hover:text-red-600 rounded-lg transition cursor-pointer"
+                      title="Delete Album"
+                    >
+                      <Trash2Icon className="size-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )
+          })}
         </div>
       )}
     </div>
