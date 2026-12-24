@@ -5,10 +5,24 @@ import { TailSpin } from 'react-loader-spinner';
 import PhotoGrid from '../components/photos/PhotoGrid';
 import PhotoLightbox from '../components/photos/PhotoLightbox';
 
-// Copia local mutable de DUMMY_MEDIA para simular las mutations mientras no haya API.
-// Se mantiene fuera del componente para que los cambios (favorito/papelera) sobrevivan
-// a los refetches por searchQuery y a la navegación entre rutas.
-// Los 4 elementos del slice(5, 9) original son los favoritos iniciales.
+/**
+ * Página de favoritos (modo dummy/local).
+ *
+ * Las mutations que conectan con la API (`toggleFavorite` y `updateMediaTrash`)
+ * todavía no están disponibles, así que esta página simula su efecto sobre una
+ * copia local de DUMMY_MEDIA. Cuando la API esté lista, basta con reemplazar el
+ * cuerpo de `updateFavorite` y `handleTrash` por las llamadas reales manteniendo
+ * la misma firma asíncrona `(id) => Promise<void>` que consumen PhotoGrid y
+ * PhotoLightbox.
+ */
+// `localMedia` actúa como "base de datos" en memoria durante la sesión:
+// - Se clona DUMMY_MEDIA (en vez de mutarlo) para no afectar a otras páginas que
+//   importan el mismo array (PhotosPage, DUMMY_ALBUM_DETAIL, etc.).
+// - Vive fuera del componente para que los cambios de isFavorite / isTrash no se
+//   pierdan al recargar por searchQuery o al navegar entre rutas. Al recargar el
+//   navegador por completo, el estado vuelve a su valor inicial.
+// - DUMMY_MEDIA tiene todos los isFavorite en false; se marcan como favoritos
+//   iniciales los mismos 4 elementos del slice(5, 9) que mostraba la página.
 const localMedia = DUMMY_MEDIA.map((media, index) => ({
   ...media,
   isFavorite: index >= 5 && index < 9,
@@ -18,13 +32,18 @@ const localMedia = DUMMY_MEDIA.map((media, index) => ({
 
 const FavoritesPage = () => {
 
+  // searchQuery lo controla la Navbar y se comparte vía Outlet context (AppLayout).
   const { searchQuery } = useOutletContext();
 
-  const [photos, setPhotos] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedIds, setSelectedIds] = useState([]);
-  const [activePhoto, setActivePhoto] = useState(null);
+  // Estado de datos y de UI de la página.
+  const [photos, setPhotos] = useState([]); // favoritos visibles en la grilla
+  const [loading, setLoading] = useState(true); // simula latencia de carga
+  const [selectedIds, setSelectedIds] = useState([]); // ids marcados para selección múltiple
+  const [activePhoto, setActivePhoto] = useState(null); // medio abierto en el lightbox
 
+  // Recarga los favoritos al montar y cada vez que cambia la búsqueda.
+  // `cancelled` + clearTimeout evitan aplicar una respuesta tardía si el usuario
+  // escribe rápido o sale de la página antes de los 500 ms simulados.
   useEffect(() => {
     let cancelled = false;
 
@@ -32,6 +51,8 @@ const FavoritesPage = () => {
       if (cancelled) return;
 
       const query = searchQuery.trim().toLowerCase();
+      // Solo se muestran medios marcados como favorito y no enviados a la papelera.
+      // La búsqueda local filtra por título y por etiquetas de objetos (objects).
       const favorites = localMedia.filter(
         (p) =>
           p.isFavorite &&
@@ -41,7 +62,10 @@ const FavoritesPage = () => {
             p.objects?.some((obj) => obj.toLowerCase().includes(query))),
       );
 
+      // Se clona cada objeto para que el estado de React no comparta referencias
+      // directas con `localMedia`, la fuente de verdad de las mutations.
       setPhotos(favorites.map((p) => ({ ...p })));
+      // Limpia selecciones de medios que ya no aparecen en la lista.
       setSelectedIds((prev) =>
         prev.filter((id) => favorites.some((p) => p._id === id)),
       );
@@ -54,21 +78,27 @@ const FavoritesPage = () => {
     };
   }, [searchQuery])
 
+  // Alterna la selección múltiple de una foto por id.
   const toggleSelect = (id) => {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
   };
 
-  // Quita un medio de la vista (grilla, selección y lightbox) tras una mutation local.
+  // Sincroniza la UI tras quitar un medio: lo elimina de la grilla y de la
+  // selección, y cierra siempre el lightbox. Se cierra sin comparar `activePhoto._id`
+  // porque PhotoLightbox navega internamente (prev/next) sin avisar al padre, por
+  // lo que `activePhoto` puede quedar desincronizado del medio realmente visible.
   const removeFromView = (id) => {
     setPhotos((prev) => prev.filter((p) => p._id !== id));
     setSelectedIds((prev) => prev.filter((sid) => sid !== id));
     setActivePhoto(null);
   };
 
-  // Simula toggleFavorite contra los datos locales: al quitar la estrella,
-  // el medio deja de ser favorito y sale de esta página.
+  // Equivale a la futura mutation `toggleFavorite(id)` sobre datos locales.
+  // En esta página todos los medios son favoritos: al alternar isFavorite a false
+  // el medio deja de pertenecer a Favorites y se retira de la vista. Si por algún
+  // caso volviera a true, permanece en la lista sin cambios visuales adicionales.
   const updateFavorite = async (id) => {
     const media = localMedia.find((p) => p._id === id);
     if (!media) return;
@@ -80,8 +110,9 @@ const FavoritesPage = () => {
     }
   };
 
-  // Simula updateMediaTrash contra los datos locales: marca el medio como
-  // eliminado y lo quita de la vista.
+  // Equivale a la futura mutation `updateMediaTrash(id)` sobre datos locales.
+  // Marca isTrash/trashedAt como haría el backend y quita isFavorite para que el
+  // medio no reaparezca en Favorites si se recarga la vista; luego limpia la UI.
   const handleTrash = async (id) => {
     const media = localMedia.find((p) => p._id === id);
     if (!media) return;
@@ -140,6 +171,9 @@ const FavoritesPage = () => {
             onToggleFavorite={updateFavorite}
           />
 
+          {/* La key remonta el lightbox al abrir/cerrar o cambiar de foto, igual que
+              en PhotosPage: PhotoLightbox calcula su currentIndex solo al montar,
+              así que sin este remount se quedaría en -1 y nunca se mostraría. */}
           <PhotoLightbox
             key={activePhoto?._id ?? "lightbox-closed"}
             photos={photos}
