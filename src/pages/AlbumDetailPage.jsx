@@ -5,6 +5,7 @@ import { TailSpin } from "react-loader-spinner";
 import PhotoGrid from "../components/photos/PhotoGrid";
 import PhotoLightbox from "../components/photos/PhotoLightbox";
 import ConfirmPopup from "../components/ConfirmPopup";
+import AddPhotosToAlbumModal from "../components/albums/AddPhotosToAlbumModal";
 import { USE_DUMMY_DATA } from "../config/media";
 import { DUMMY_MEDIA } from "../assets/assets";
 import { dummyAlbumsStore } from "../data/dummyAlbumsStore";
@@ -14,6 +15,7 @@ import { dummyAlbumsStore } from "../data/dummyAlbumsStore";
  *
  * Responsabilidades:
  * - Cargar y mostrar un álbum por id (metadatos y fotos).
+ * - Agregar fotos/vídeos existentes de la librería al álbum.
  * - Permitir quitar una foto del álbum y alternar su favorito.
  * - Confirmar y ejecutar el borrado del álbum.
  *
@@ -21,7 +23,7 @@ import { dummyAlbumsStore } from "../data/dummyAlbumsStore";
  * - Dummy/local (USE_DUMMY_DATA = true): lee/muta `dummyAlbumsStore` (compartido con
  *   AlbumsPage) y usa DUMMY_MEDIA/localMedia simulado para favoritos.
  * - Real (USE_DUMMY_DATA = false): los puntos de integración están en
- *   `fetchAlbum`, `removePhotoFromAlbum`, `toggleFavorite` y `deleteAlbum`.
+ *   `fetchAlbum`, `addPhotosToAlbum`, `removePhotoFromAlbum`, `toggleFavorite` y `deleteAlbum`.
  */
 
 // "Base de datos" en memoria para favoritos en modo dummy (sesión actual).
@@ -44,7 +46,8 @@ const AlbumDetailPage = () => {
   const [loading, setLoading] = useState(true); // indicador de carga inicial
   const [selectedIds, setSelectedIds] = useState([]); // ids seleccionados en la grilla
   const [activePhoto, setActivePhoto] = useState(null); // foto abierta en el lightbox
-  const [isAddPhotosModalOpen, setIsAddPhotosModalOpen] = useState(false); // modal de agregar fotos (UI pendiente)
+  const [isAddPhotosModalOpen, setIsAddPhotosModalOpen] = useState(false); // controla el modal de agregar fotos
+  const [addLoading, setAddLoading] = useState(false); // evita confirmaciones duplicadas al agregar
   const [isDeletePopupOpen, setIsDeletePopupOpen] = useState(false); // confirmación de borrado
   const [deleteLoading, setDeleteLoading] = useState(false); // evita borrados duplicados
 
@@ -92,6 +95,27 @@ const AlbumDetailPage = () => {
     // const res = await api.post(`/media/${photoId}/favorite`);
     // return res.data;
     throw new Error("toggleFavorite API not implemented");
+  };
+
+  // Agrega fotos existentes al álbum (no duplica ids ya presentes).
+  const addPhotosToAlbum = async (albumId, photoIds) => {
+    if (USE_DUMMY_DATA) {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      const target = dummyAlbumsStore.albums.find((a) => a._id === albumId);
+      if (!target) throw new Error("Album not found");
+
+      const existing = new Set((target.photos || []).map((p) => p._id));
+      const toAdd = DUMMY_MEDIA.filter((m) => photoIds.includes(m._id) && !existing.has(m._id)).map(
+        (m) => ({ ...m }),
+      );
+      target.photos = [...(target.photos || []), ...toAdd];
+      return { photos: target.photos.map((p) => ({ ...p })) };
+    }
+
+    // Modo real (API): reemplazar por la mutación real.
+    // const res = await api.post(`/albums/${albumId}/photos`, { photoIds });
+    // return res.data;
+    throw new Error("addPhotosToAlbum API not implemented");
   };
 
   // Elimina el álbum completo.
@@ -167,6 +191,31 @@ const AlbumDetailPage = () => {
     }
   };
 
+  // Agrega las fotos seleccionadas al álbum y sincroniza el estado/UI.
+  const handleAddPhotos = async (photoIds) => {
+    if (!album || photoIds.length === 0) return;
+
+    setAddLoading(true);
+    try {
+      const res = await addPhotosToAlbum(album._id, photoIds);
+
+      if (res?.photos) {
+        // La API puede devolver la lista actualizada del álbum.
+        setAlbum((prev) => (prev ? { ...prev, photos: res.photos.map((p) => ({ ...p })) } : prev));
+      } else if (USE_DUMMY_DATA) {
+        // Fallback dummy: recarga el álbum desde el store para reflejar los cambios.
+        const data = await fetchAlbum(album._id);
+        setAlbum(data.album);
+      }
+
+      setIsAddPhotosModalOpen(false);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setAddLoading(false);
+    }
+  };
+
   // Abre la confirmación de borrado del álbum.
   const handleDeleteAlbum = () => {
     if (!album) return;
@@ -201,11 +250,8 @@ const AlbumDetailPage = () => {
     return null;
   }
 
-  // (Reservado para el modal de agregar fotos) ids ya presentes en el álbum.
+  // IDs ya presentes en el álbum (se excluyen del modal para evitar duplicados).
   const existingPhotoIds = album.photos ? album.photos.map((p) => p._id) : [];
-  void isAddPhotosModalOpen;
-  void setIsAddPhotosModalOpen;
-  void existingPhotoIds;
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
@@ -304,6 +350,15 @@ const AlbumDetailPage = () => {
         onToggleFavorite={updateFavorite}
         onTrashPhoto={handleRemoveFromAlbum}
         onAddToAlbum={() => {}}
+      />
+
+      {/* Modal para agregar fotos existentes al álbum (dummy o API según USE_DUMMY_DATA) */}
+      <AddPhotosToAlbumModal
+        isOpen={isAddPhotosModalOpen}
+        onClose={() => setIsAddPhotosModalOpen(false)}
+        onAdd={handleAddPhotos}
+        existingPhotoIds={existingPhotoIds}
+        loading={addLoading}
       />
 
       {/* Confirmación de borrado del álbum (dummy o API según USE_DUMMY_DATA) */}
