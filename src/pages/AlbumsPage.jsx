@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { DUMMY_ALBUMS_DATA } from "../assets/assets";
 import { FolderHeartIcon, ImageIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { TailSpin } from "react-loader-spinner";
 import ConfirmPopup from "../components/ConfirmPopup";
 import { USE_DUMMY_DATA } from "../config/media";
+import { cloneAlbums, dummyAlbumsStore } from "../data/dummyAlbumsStore";
 
 /**
  * Página de álbumes.
@@ -17,20 +17,12 @@ import { USE_DUMMY_DATA } from "../config/media";
  *
  * Modos de origen de datos (ver src/config/media.js):
  * - Dummy/local (USE_DUMMY_DATA = true): carga una copia local de DUMMY_ALBUMS_DATA
- *   con latencia simulada. Las mutaciones (borrado) se aplican sobre `localAlbums`,
+ *   con latencia simulada. Las mutaciones (borrado) se aplican sobre `dummyAlbumsStore`,
  *   que actúa como "base de datos" en memoria durante la sesión.
  * - Real (USE_DUMMY_DATA = false): aquí debe ir el fetch/mutación contra la API.
  *   La UI ya está preparada: solo hay que reemplazar el bloque de carga del
  *   `useEffect` y la función `deleteAlbum` manteniendo su contrato.
  */
-// "Base de datos" en memoria para el modo dummy.
-// - Se clona DUMMY_ALBUMS_DATA para no mutar el array importado (compartido por otros módulos).
-// - Vive fuera del componente para que los cambios (p. ej. borrados) persistan al navegar entre rutas.
-// - Se reinicia al recargar el navegador por completo (mismo patrón que FavoritesPage).
-let localAlbums = DUMMY_ALBUMS_DATA.map((album) => ({
-  ...album,
-  photos: Array.isArray(album.photos) ? [...album.photos] : [],
-}));
 
 const AlbumsPage = () => {
   // Acción compartida desde AppLayout (Outlet) para abrir el flujo/modal de creación de álbum.
@@ -46,7 +38,7 @@ const AlbumsPage = () => {
   const navigate = useNavigate();
 
   // Carga de álbumes según el modo de datos.
-  // - Dummy: simula latencia y lee de `localAlbums` (copia en memoria).
+  // - Dummy: simula latencia y lee de `dummyAlbumsStore` (copia en memoria).
   // - Real: punto único para integrar el GET /albums de la API.
   // `cancelled` evita aplicar estado si el componente se desmonta antes de resolver.
   useEffect(() => {
@@ -58,8 +50,8 @@ const AlbumsPage = () => {
         if (USE_DUMMY_DATA) {
           // Simula latencia de red para que el estado de carga sea visible.
           await new Promise((resolve) => setTimeout(resolve, 500));
-          // Se clona para que React no comparta referencias con `localAlbums`.
-          if (!cancelled) setAlbums(localAlbums.map((a) => ({ ...a, photos: [...(a.photos || [])] })));
+          // Se clona para que React no comparta referencias con el store en memoria.
+          if (!cancelled) setAlbums(cloneAlbums(dummyAlbumsStore.albums));
           return;
         }
 
@@ -91,13 +83,13 @@ const AlbumsPage = () => {
   };
 
   // Elimina un álbum según el modo de datos.
-  // - Dummy: lo quita de `localAlbums` (persiste mientras dure la sesión).
+  // - Dummy: lo quita de `dummyAlbumsStore` (persiste mientras dure la sesión).
   // - Real: punto único para integrar el DELETE /albums/:id de la API.
   const deleteAlbum = async (id) => {
     if (USE_DUMMY_DATA) {
       // Simula latencia de red para que el estado "deleting" del popup sea visible.
       await new Promise((resolve) => setTimeout(resolve, 400));
-      localAlbums = localAlbums.filter((a) => a._id !== id);
+      dummyAlbumsStore.albums = dummyAlbumsStore.albums.filter((a) => a._id !== id);
       return;
     }
 
