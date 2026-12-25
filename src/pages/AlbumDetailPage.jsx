@@ -24,6 +24,13 @@ import { dummyAlbumsStore } from "../data/dummyAlbumsStore";
  *   AlbumsPage) y usa DUMMY_MEDIA/localMedia simulado para favoritos.
  * - Real (USE_DUMMY_DATA = false): los puntos de integración están en
  *   `fetchAlbum`, `addPhotosToAlbum`, `removePhotoFromAlbum`, `toggleFavorite` y `deleteAlbum`.
+ *
+ * ⚠ IMPORTANTE (modo dummy):
+ * - El álbum de ejemplo (DUMMY_ALBUM_DETAIL) se inicializa con TODAS las fotos de
+ *   DUMMY_MEDIA. Por eso, al abrir "Add Photos" puede verse vacío ("No photos available")
+ *   aunque el botón funcione correctamente: no hay fotos fuera del álbum para agregar.
+ * - Para probar el flujo dummy: quita una foto del álbum y luego abre "Add Photos";
+ *   esa foto aparecerá disponible para volver a agregarla.
  */
 
 // "Base de datos" en memoria para favoritos en modo dummy (sesión actual).
@@ -250,7 +257,9 @@ const AlbumDetailPage = () => {
     return null;
   }
 
-  // IDs ya presentes en el álbum (se excluyen del modal para evitar duplicados).
+  // IDs ya presentes en el álbum (el modal los excluye para evitar duplicados).
+  // ⚠ IMPORTANTE (dummy): DUMMY_ALBUM_DETAIL arranca con TODAS las fotos de DUMMY_MEDIA,
+  // así que este array puede contener toda la librería hasta que quites alguna foto.
   const existingPhotoIds = album.photos ? album.photos.map((p) => p._id) : [];
 
   return (

@@ -11,6 +11,12 @@ import { USE_DUMMY_DATA } from "../../config/media";
  * - Dummy (USE_DUMMY_DATA = true): carga DUMMY_MEDIA como librería disponible.
  * - Real (USE_DUMMY_DATA = false): punto único para integrar el fetch de medios.
  *
+ * ⚠ IMPORTANTE (datos dummy actuales):
+ * - El álbum de ejemplo (DUMMY_ALBUM_DETAIL) ya contiene TODAS las fotos de DUMMY_MEDIA.
+ * - Por eso es NORMAL que este modal muestre "No photos available to add" al abrirlo
+ *   por primera vez: no hay medios fuera del álbum para seleccionar.
+ * - Para probar el flujo dummy: quita una foto del álbum y vuelve a abrir "Add Photos".
+ *
  * Props:
  * - isOpen: controla visibilidad.
  * - onClose: cierra el modal.
@@ -123,6 +129,14 @@ const AddPhotosToAlbumModal = ({
               <p className="text-xs text-slate-500 mt-1">
                 All your library photos are already in this album, or your library is empty.
               </p>
+              {/* ⚠ Aviso visible para el caso dummy actual (álbum de ejemplo con toda la librería). */}
+              {USE_DUMMY_DATA && (
+                <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-4 inline-block">
+                  <strong>Dummy data:</strong> el álbum de ejemplo ya incluye todas las fotos de
+                  DUMMY_MEDIA. Quita una foto del álbum y vuelve a abrir este modal para probar
+                  cómo se agregan.
+                </p>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
