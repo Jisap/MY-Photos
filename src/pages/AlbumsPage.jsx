@@ -1,46 +1,81 @@
-import React, { useEffect, useState } from 'react'
-import { useNavigate, useOutletContext } from 'react-router-dom';
-import { DUMMY_ALBUMS_DATA } from '../assets/assets';
-import { FolderHeartIcon, ImageIcon, PlusIcon, Trash2Icon } from 'lucide-react';
-import { TailSpin } from 'react-loader-spinner';
+import React, { useEffect, useState } from "react";
+import { useNavigate, useOutletContext } from "react-router-dom";
+import { DUMMY_ALBUMS_DATA } from "../assets/assets";
+import { FolderHeartIcon, ImageIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { TailSpin } from "react-loader-spinner";
 
+/**
+ * Página de álbumes.
+ *
+ * Responsabilidades:
+ * - Cargar y mostrar la lista de álbumes del usuario.
+ * - Permitir crear un álbum nuevo desde el CTA principal o desde la tarjeta de creación.
+ * - Navegar al detalle de un álbum al hacer clic en su tarjeta.
+ * - Gestionar el flujo de borrado (actualmente stub/pendiente de confirmación y API).
+ *
+ * Modo de datos actual:
+ * - Usa `DUMMY_ALBUMS_DATA` con una latencia simulada para imitar una carga real.
+ * - Cuando exista backend, `fetchAlbums` debe reemplazarse por la llamada a la API
+ *   manteniendo el mismo contrato de estado (`albums`, `loading`).
+ */
 const AlbumsPage = () => {
-
+  // Acción compartida desde AppLayout (Outlet) para abrir el flujo/modal de creación de álbum.
   const { openCreateAlbum } = useOutletContext() || {};
 
-  const [albums, setAlbums] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [albumToDelete, setAlbumToDelete] = useState(null);
-  const [deleting, setDeleting] = useState(false);
+  // Estado de datos y de UI de la página.
+  const [albums, setAlbums] = useState([]); // lista de álbumes a renderizar
+  const [loading, setLoading] = useState(true); // controla el indicador de carga
+  const [albumToDelete, setAlbumToDelete] = useState(null); // álbum objetivo para confirmar borrado
+  const [deleting, setDeleting] = useState(false); // evita acciones duplicadas mientras se elimina
 
-  const { navigate } = useNavigate();
+  // Hook de navegación de React Router para ir al detalle del álbum.
+  const navigate = useNavigate();
 
+  // Carga de álbumes (modo dummy): simula latencia y asigna los datos locales.
+  // TODO: reemplazar por fetch real a la API cuando esté disponible.
   const fetchAlbums = async () => {
     setTimeout(() => {
-      setAlbums(DUMMY_ALBUMS_DATA)
-      setLoading(false)
-    }, 500)
-  }
+      setAlbums(DUMMY_ALBUMS_DATA);
+      setLoading(false);
+    }, 500);
+  };
 
+  // Carga inicial de álbumes al montar la página.
   useEffect(() => {
-    fetchAlbums()
-  }, [])
+    fetchAlbums();
+  }, []);
+
+  // --- Acciones (stub): pendiente de conectar con la API real ---
+  // Prepara el borrado de un álbum. Detiene la propagación para no navegar al detalle.
+  // TODO: mostrar modal de confirmación y ejecutar la eliminación real en backend.
+  const handleDeleteAlbum = (e, album) => {
+    e.stopPropagation(); // evita disparar el onClick de la tarjeta (navegación)
+    setAlbumToDelete(album);
+    console.log("Delete album:", album?._id, "deleting:", deleting);
+  };
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
+      {/* -------- Header: título, contador y acción de crear álbum -------- */}
       <div className="flex items-center justify-between pb-2 border-b border-slate-200/60">
+        {/* Lado izquierdo: título, icono, contador y descripción */}
         <div>
-          <h2 className='text-2xl font-medium text-slate-900 tracking-tight flex items-center gap-2'>
-            <FolderHeartIcon className='size-6 text-red-600' />
+          <h2 className="text-2xl font-medium text-slate-900 tracking-tight flex items-center gap-2">
+            <FolderHeartIcon className="size-6 text-red-600" />
             Albums
-            {albums.length > 0 && <span className='text-sm font-medium text-slate-400 bg-slate-100 px-2.5 rounded-full'>{albums.length}</span>}
+            {albums.length > 0 && (
+              <span className="text-sm font-medium text-slate-400 bg-slate-100 px-2.5 rounded-full">
+                {albums.length}
+              </span>
+            )}
           </h2>
 
-          <p className='text-xs text-slate-500 mt-0.5'>
-            Group your phots into beautiful stories
+          <p className="text-xs text-slate-500 mt-0.5">
+            Group your photos into beautiful stories
           </p>
         </div>
 
+        {/* Lado derecho: CTA para crear un álbum nuevo */}
         <button
           onClick={() => openCreateAlbum?.()}
           className="flex items-center gap-1.5 px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-medium rounded-full transition cursor-pointer"
@@ -50,7 +85,9 @@ const AlbumsPage = () => {
         </button>
       </div>
 
+      {/* -------- Contenido: carga / grilla de álbumes -------- */}
       {loading ? (
+        // Estado de carga mientras se obtienen los álbumes.
         <div className="flex justify-center items-center py-20">
           <TailSpin
             height={40}
@@ -61,7 +98,7 @@ const AlbumsPage = () => {
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
-          {/* -------- Create New Album -------- */}
+          {/* Tarjeta especial: acceso rápido para crear un álbum nuevo */}
           <div
             onClick={() => openCreateAlbum?.()}
             className="aspect-4/3 rounded-2xl border border-slate-300 hover:border-cyan-300 bg-white/70 p-4 flex flex-col items-center justify-center cursor-pointer transition-all"
@@ -75,16 +112,19 @@ const AlbumsPage = () => {
             </span>
           </div>
 
-          {/* Album Cards */}
+          {/* Tarjetas de álbumes existentes */}
           {albums.map((album) => {
+            // Primera foto del álbum (si existe) para usarla como portada.
             const firstPhoto =
               album.photos && album.photos.length > 0 ? album.photos[0] : null;
 
+            // La foto puede venir como string (url) u objeto; se prioriza thumbnail.
             const coverUrl =
               firstPhoto && typeof firstPhoto === "object"
                 ? firstPhoto.thumbnailUrl || firstPhoto.url
                 : null;
 
+            // Cantidad de elementos del álbum para mostrar en el pie de la tarjeta.
             const photoCount = album.photos ? album.photos.length : 0;
 
             return (
@@ -93,7 +133,7 @@ const AlbumsPage = () => {
                 onClick={() => navigate(`/albums/${album._id}`)}
                 className="group aspect-4/3 relative rounded-2xl bg-white border border-slate-200/80 hover:border-cyan-300 transition-all duration-200 overflow-hidden cursor-pointer select-none flex flex-col"
               >
-                {/* Cover Image */}
+                {/* Portada del álbum: imagen o placeholder cuando no hay fotos */}
                 <div className="aspect-4/3 w-full bg-slate-100 relative overflow-hidden">
                   {coverUrl ? (
                     <img
@@ -112,7 +152,7 @@ const AlbumsPage = () => {
                   )}
                 </div>
 
-                {/* -------- Content Footer -------- */}
+                {/* Pie de la tarjeta: título, cantidad y acciones */}
                 <div className="px-4 pb-3 py-2 flex items-center justify-between">
                   <div className="truncate pr-2">
                     <h4 className="text-slate-800 text-sm truncate group-hover:text-cyan-600 transition font-medium">
@@ -124,7 +164,7 @@ const AlbumsPage = () => {
                     </p>
                   </div>
 
-                  {/* -------- Action Buttons -------- */}
+                  {/* Acciones de la tarjeta (visibles al hacer hover sobre la tarjeta) */}
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">
                     <button
                       onClick={(e) => handleDeleteAlbum(e, album)}
@@ -136,12 +176,12 @@ const AlbumsPage = () => {
                   </div>
                 </div>
               </div>
-            )
+            );
           })}
         </div>
       )}
     </div>
-  )
-}
+  );
+};
 
-export default AlbumsPage
+export default AlbumsPage;
