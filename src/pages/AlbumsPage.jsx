@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { DUMMY_ALBUMS_DATA } from "../assets/assets";
 import { FolderHeartIcon, ImageIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { TailSpin } from "react-loader-spinner";
+import ConfirmPopup from "../components/ConfirmPopup";
+import { USE_DUMMY_DATA } from "../config/media";
 
 /**
  * Página de álbumes.
@@ -11,13 +13,25 @@ import { TailSpin } from "react-loader-spinner";
  * - Cargar y mostrar la lista de álbumes del usuario.
  * - Permitir crear un álbum nuevo desde el CTA principal o desde la tarjeta de creación.
  * - Navegar al detalle de un álbum al hacer clic en su tarjeta.
- * - Gestionar el flujo de borrado (actualmente stub/pendiente de confirmación y API).
+ * - Confirmar y ejecutar el borrado de un álbum.
  *
- * Modo de datos actual:
- * - Usa `DUMMY_ALBUMS_DATA` con una latencia simulada para imitar una carga real.
- * - Cuando exista backend, `fetchAlbums` debe reemplazarse por la llamada a la API
- *   manteniendo el mismo contrato de estado (`albums`, `loading`).
+ * Modos de origen de datos (ver src/config/media.js):
+ * - Dummy/local (USE_DUMMY_DATA = true): carga una copia local de DUMMY_ALBUMS_DATA
+ *   con latencia simulada. Las mutaciones (borrado) se aplican sobre `localAlbums`,
+ *   que actúa como "base de datos" en memoria durante la sesión.
+ * - Real (USE_DUMMY_DATA = false): aquí debe ir el fetch/mutación contra la API.
+ *   La UI ya está preparada: solo hay que reemplazar el cuerpo de `fetchAlbums`
+ *   y `deleteAlbum` manteniendo su contrato.
  */
+// "Base de datos" en memoria para modo dummy.
+// - Se clona DUMMY_ALBUMS_DATA para no mutar el array importado (compartido por otros módulos).
+// - Vive fuera del componente para que los cambios persistan al navegar entre rutas.
+//   Al recargar el navegador por completo, vuelve al estado inicial.
+let localAlbums = DUMMY_ALBUMS_DATA.map((album) => ({
+  ...album,
+  photos: Array.isArray(album.photos) ? [...album.photos] : [],
+}));
+
 const AlbumsPage = () => {
   // Acción compartida desde AppLayout (Outlet) para abrir el flujo/modal de creación de álbum.
   const { openCreateAlbum } = useOutletContext() || {};
@@ -31,28 +45,86 @@ const AlbumsPage = () => {
   // Hook de navegación de React Router para ir al detalle del álbum.
   const navigate = useNavigate();
 
-  // Carga de álbumes (modo dummy): simula latencia y asigna los datos locales.
-  // TODO: reemplazar por fetch real a la API cuando esté disponible.
-  const fetchAlbums = async () => {
-    setTimeout(() => {
-      setAlbums(DUMMY_ALBUMS_DATA);
-      setLoading(false);
-    }, 500);
-  };
-
-  // Carga inicial de álbumes al montar la página.
+  // Carga de álbumes según el modo de datos.
+  // - Dummy: simula latencia y lee de `localAlbums` (copia en memoria).
+  // - Real: punto único para integrar el GET /albums de la API.
+  // `cancelled` evita aplicar estado si el componente se desmonta antes de resolver.
   useEffect(() => {
+    let cancelled = false;
+
+    const fetchAlbums = async () => {
+      setLoading(true);
+      try {
+        if (USE_DUMMY_DATA) {
+          // Simula latencia de red para que el estado de carga sea visible.
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          // Se clona para que React no comparta referencias con `localAlbums`.
+          if (!cancelled) setAlbums(localAlbums.map((a) => ({ ...a, photos: [...(a.photos || [])] })));
+          return;
+        }
+
+        // Modo real (API): reemplazar por el fetch real.
+        // Ejemplo futuro:
+        // const res = await api.get('/albums');
+        // if (!cancelled) setAlbums(res.data.albums);
+        if (!cancelled) setAlbums([]);
+      } catch (error) {
+        console.error(error);
+        if (!cancelled) setAlbums([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
     fetchAlbums();
+    // Limpieza: ignora respuestas tardías si se desmonta/cambia el efecto.
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // --- Acciones (stub): pendiente de conectar con la API real ---
-  // Prepara el borrado de un álbum. Detiene la propagación para no navegar al detalle.
-  // TODO: mostrar modal de confirmación y ejecutar la eliminación real en backend.
+  // --- Acciones ---
+  // Abre la confirmación de borrado. Detiene la propagación para no navegar al detalle.
   const handleDeleteAlbum = (e, album) => {
     e.stopPropagation(); // evita disparar el onClick de la tarjeta (navegación)
     setAlbumToDelete(album);
-    console.log("Delete album:", album?._id, "deleting:", deleting);
   };
+
+  // Elimina un álbum según el modo de datos.
+  // - Dummy: lo quita de `localAlbums` (persiste mientras dure la sesión).
+  // - Real: punto único para integrar el DELETE /albums/:id de la API.
+  const deleteAlbum = async (id) => {
+    if (USE_DUMMY_DATA) {
+      // Simula latencia de red para que el estado "deleting" del popup sea visible.
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      localAlbums = localAlbums.filter((a) => a._id !== id);
+      return;
+    }
+
+    // Modo real (API): reemplazar por la mutación real.
+    // Ejemplo futuro:
+    // await api.delete(`/albums/${id}`);
+    throw new Error("deleteAlbum API not implemented");
+  };
+
+  // Confirma el borrado: ejecuta la mutación y sincroniza el estado local de la UI.
+  const handleConfirmDelete = async () => {
+    if (!albumToDelete) return;
+
+    setDeleting(true);
+    try {
+      await deleteAlbum(albumToDelete._id);
+      // Quita el álbum eliminado de la grilla sin necesidad de recargar.
+      setAlbums((prev) => prev.filter((a) => a._id !== albumToDelete._id));
+      // Cierra el popup de confirmación.
+      setAlbumToDelete(null);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
@@ -179,6 +251,25 @@ const AlbumsPage = () => {
             );
           })}
         </div>
+      )}
+
+      {albumToDelete && (
+        <ConfirmPopup
+          onClose={() => setAlbumToDelete(null)}
+          onConfirm={handleConfirmDelete}
+          loading={deleting}
+          item={albumToDelete.title}
+          title="Delete Album?"
+          description={
+            <>
+              Are you sure you want to delete the album{" "}
+              <strong>{albumToDelete.title}</strong>? Photos inside won't be
+              deleted.
+            </>
+          }
+          confirmText="Delete"
+          closeText="Cancel"
+        />
       )}
     </div>
   );
