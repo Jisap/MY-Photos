@@ -20,13 +20,13 @@ import { USE_DUMMY_DATA } from "../config/media";
  *   con latencia simulada. Las mutaciones (borrado) se aplican sobre `localAlbums`,
  *   que actúa como "base de datos" en memoria durante la sesión.
  * - Real (USE_DUMMY_DATA = false): aquí debe ir el fetch/mutación contra la API.
- *   La UI ya está preparada: solo hay que reemplazar el cuerpo de `fetchAlbums`
- *   y `deleteAlbum` manteniendo su contrato.
+ *   La UI ya está preparada: solo hay que reemplazar el bloque de carga del
+ *   `useEffect` y la función `deleteAlbum` manteniendo su contrato.
  */
-// "Base de datos" en memoria para modo dummy.
+// "Base de datos" en memoria para el modo dummy.
 // - Se clona DUMMY_ALBUMS_DATA para no mutar el array importado (compartido por otros módulos).
-// - Vive fuera del componente para que los cambios persistan al navegar entre rutas.
-//   Al recargar el navegador por completo, vuelve al estado inicial.
+// - Vive fuera del componente para que los cambios (p. ej. borrados) persistan al navegar entre rutas.
+// - Se reinicia al recargar el navegador por completo (mismo patrón que FavoritesPage).
 let localAlbums = DUMMY_ALBUMS_DATA.map((album) => ({
   ...album,
   photos: Array.isArray(album.photos) ? [...album.photos] : [],
@@ -253,6 +253,7 @@ const AlbumsPage = () => {
         </div>
       )}
 
+      {/* Popup de confirmación: borra el álbum seleccionado (dummy o API según USE_DUMMY_DATA) */}
       {albumToDelete && (
         <ConfirmPopup
           onClose={() => setAlbumToDelete(null)}
