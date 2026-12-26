@@ -14,6 +14,11 @@ import {
 /**
  * Página de papelera.
  *
+ * Responsabilidades:
+ * - Cargar y mostrar los medios marcados como eliminados (fotos y vídeos).
+ * - Permitir restaurar un medio a la librería o borrarlo permanentemente.
+ * - Confirmar y ejecutar el borrado permanente de un medio o de toda la papelera.
+ *
  * Modos de origen de datos (ver src/config/media.js):
  * - Dummy/local (USE_DUMMY_DATA = true): `fetchTrash` y las mutations operan sobre
  *   `dummyMediaStore` (base de datos en memoria clonada de DUMMY_MEDIA) con latencia
@@ -22,13 +27,14 @@ import {
  *   `src/services/fetch.js` y `src/services/mutations.js`, sin tocar esta página.
  */
 const TrashPage = () => {
-  const [photos, setPhotos] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [confirmAction, setConfirmAction] = useState(null);
-  const [confirmLoading, setConfirmLoading] = useState(false);
+  // Estado de datos y de UI de la página.
+  const [photos, setPhotos] = useState([]); // medios en papelera a renderizar
+  const [loading, setLoading] = useState(true); // controla el indicador de carga
+  const [confirmAction, setConfirmAction] = useState(null); // acción pendiente de confirmar: { type: "empty" } | { type: "delete", id }
+  const [confirmLoading, setConfirmLoading] = useState(false); // evita acciones duplicadas mientras se confirma
 
-  // Carga la papelera al montar. `cancelled` evita aplicar estado si el
-  // componente se desmonta antes de resolver la latencia simulada / la API.
+  // Carga de la papelera según el modo de datos (dummy/API vía fetchTrash).
+  // `cancelled` evita aplicar estado si el componente se desmonta antes de resolver.
   useEffect(() => {
     let cancelled = false;
 
@@ -46,11 +52,14 @@ const TrashPage = () => {
     };
 
     loadTrash();
+    // Limpieza: ignora respuestas tardías si se desmonta/cambia el efecto.
     return () => {
       cancelled = true;
     };
   }, []);
 
+  // --- Acciones ---
+  // Abre la confirmación para vaciar la papelera solo si hay elementos.
   const handleEmptyTrash = () => {
     if (photos.length === 0) {
       return;
@@ -59,6 +68,8 @@ const TrashPage = () => {
     setConfirmAction({ type: "empty" });
   };
 
+  // Restaura un medio: `updateMediaTrash(id, true)` quita isTrash en el store/API.
+  // Se sincroniza la grilla local sin recargar; en modo real la mutación es el punto único.
   const handleRestore = async (id) => {
     try {
       await updateMediaTrash(id, true);
@@ -68,10 +79,13 @@ const TrashPage = () => {
     }
   };
 
+  // Abre la confirmación de borrado permanente para el medio seleccionado.
   const handleDeletePermanent = (id) => {
     setConfirmAction({ type: "delete", id });
   };
 
+  // Ejecuta la acción confirmada (vaciar papelera o borrar un medio) y actualiza
+  // el estado local sin necesidad de refetch. El popup se cierra solo si hay éxito.
   const handleConfirm = async () => {
     if (!confirmAction) {
       return;
@@ -98,7 +112,9 @@ const TrashPage = () => {
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
+      {/* -------- Header: título, contador y acción de vaciar papelera -------- */}
       <div className="flex items-center justify-between pb-2 border-b border-slate-200/60">
+        {/* Lado izquierdo: icono, título, contador y descripción */}
         <PageHeader
           icon={Trash2Icon}
           title="Trash"
@@ -106,6 +122,7 @@ const TrashPage = () => {
           description="Items in trash can be restored or permanently removed"
         />
 
+        {/* Lado derecho: CTA para vaciar la papelera (abre confirmación) */}
         {photos.length > 0 && (
           <button
             onClick={handleEmptyTrash}
@@ -117,7 +134,9 @@ const TrashPage = () => {
         )}
       </div>
 
+      {/* -------- Contenido: carga / vacío / grilla de medios en papelera -------- */}
       {loading ? (
+        // Estado de carga mientras se obtienen los medios de la papelera.
         <div className="flex justify-center items-center py-20">
           <TailSpin
             height={40}
@@ -127,6 +146,7 @@ const TrashPage = () => {
           />
         </div>
       ) : photos.length === 0 ? (
+        // Estado vacío: no hay medios esperando restauración o borrado permanente.
         <div className="text-center py-20 px-4 xl:mt-40 bg-white rounded-3xl border border-slate-200/80 max-w-lg mx-auto">
           <h3 className="text-lg font-medium text-slate-800">Trash is empty</h3>
 
@@ -136,8 +156,10 @@ const TrashPage = () => {
           </p>
         </div>
       ) : (
+        // Grilla de tarjetas: miniatura, badge de vídeo y acciones por medio.
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
           {photos.map((photo) => {
+            // Detecta vídeo por tipo, formato o extensión de la URL (igual que PhotoCard).
             const isVideo =
               photo.mediaType === "video" ||
               photo.format === "mp4" ||
@@ -151,7 +173,7 @@ const TrashPage = () => {
                 className="group relative rounded-2xl overflow-hidden bg-white border border-slate-200 flex flex-col"
               >
                 <div className="aspect-square relative overflow-hidden bg-slate-100">
-                  {/* MediaImage mantiene la alternancia dummy/ImageKit de src/config/media.js */}
+                  {/* MediaImage centraliza la alternancia nativo/ImageKit según src/config/media.js */}
                   <MediaImage
                     src={photo.thumbnailUrl || photo.url}
                     alt={photo.title}
@@ -159,6 +181,7 @@ const TrashPage = () => {
                     className="size-full object-cover"
                   />
 
+                  {/* Badge de vídeo solo para medios de tipo video */}
                   {isVideo && (
                     <div className="absolute bottom-2 right-2 flex items-center gap-1 px-1.5 py-0.5 bg-black/70 backdrop-blur-xs text-white rounded text-[10px] font-medium pointer-events-none">
                       <PlayIcon className="size-2.5 fill-white" />
@@ -167,12 +190,14 @@ const TrashPage = () => {
                   )}
                 </div>
 
+                {/* Pie: título del medio y acciones rápidas (restaurar / borrar) */}
                 <div className="p-2.5 flex items-center justify-between bg-white border-t border-slate-100">
                   <span className="truncate text-xs text-slate-700" title={photo.title}>
                     {photo.title}
                   </span>
 
                   <div className="flex items-center gap-1 shrink-0">
+                    {/* Restaura el medio a la librería sin confirmación (es reversible) */}
                     <button
                       onClick={() => handleRestore(photo._id)}
                       className="p-1.5 hover:bg-blue-50 text-blue-600 rounded-lg transition cursor-pointer"
@@ -181,6 +206,7 @@ const TrashPage = () => {
                       <RotateCcwIcon className="size-3.5" />
                     </button>
 
+                    {/* Borrado permanente: requiere confirmación porque no se puede deshacer */}
                     <button
                       onClick={() => handleDeletePermanent(photo._id)}
                       className="p-1.5 hover:bg-red-50 text-red-600 rounded-lg transition cursor-pointer"
@@ -196,7 +222,7 @@ const TrashPage = () => {
         </div>
       )}
 
-      {/* Confirmación para vaciar la papelera o borrar un medio (dummy o API según USE_DUMMY_DATA) */}
+      {/* Popup de confirmación: vacía la papelera o borra un medio (dummy o API según USE_DUMMY_DATA) */}
       {confirmAction && (
         <ConfirmPopup
           title={
