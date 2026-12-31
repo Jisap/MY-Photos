@@ -1,10 +1,48 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import login_ribbon from "../assets/login_ribbon.png";
 import logo from "../assets/logo.png";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
+import toast from "react-hot-toast";
 import Loading from "../components/common/Loading";
+import { useAuth } from "../context/authContext";
 
+/* -------- Auth Input -------- */
+/**
+ * Campo reutilizable del formulario de autenticación.
+ * Se declara fuera de AuthPage para no recrearse en cada render.
+ */
+const Input = ({
+  label,
+  value,
+  placeholder,
+  type = "text",
+  onChange,
+  required = true
+}) => (
+  <div>
+    <label className="block text-xs sm:text-sm font-medium text-slate-700 mb-1.5">
+      {label}
+    </label>
+
+    <input
+      type={type}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      required={required}
+      className="auth-input"
+    />
+  </div>
+)
+
+/* -------- Auth Page -------- */
+/**
+ * Pantalla de inicio de sesión y registro.
+ * Flujo: elegir modo -> llamar a login/register del AuthContext -> navegar a "/".
+ * Si ya existe una sesión verificada, redirige automáticamente a la app.
+ * Errores: muestra el mensaje devuelto por el backend (400/401/409) vía toast.
+ */
 const AuthPage = () => {
 
   const [isLogin, setIsLogin] = useState(false);
@@ -17,7 +55,16 @@ const AuthPage = () => {
     rememberMe: true,
   });
 
+  const { token, loading: authLoading, login, register } = useAuth();
+
   const navigate = useNavigate();
+
+  // Si la sesión ya está verificada, no tiene sentido mostrar el formulario.
+  useEffect(() => {
+    if (token && !authLoading) {
+      navigate("/", { replace: true });
+    }
+  }, [token, authLoading, navigate]);
 
   const update = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -25,32 +72,27 @@ const AuthPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    navigate("/");
+
+    setLoading(true);
+
+    try {
+      if (isLogin) {
+        await login(form.email, form.password);
+      } else {
+        await register(form.name, form.email, form.password);
+      }
+
+      navigate("/");
+    } catch (error) {
+      // Propagamos al usuario el mensaje concreto del backend (o uno genérico).
+      toast.error(
+        error.response?.data?.message ||
+          (isLogin ? "Could not sign in. Please try again." : "Could not create the account. Please try again."),
+      );
+    } finally {
+      setLoading(false);
+    }
   };
-
-  const Input = ({
-    label,
-    value,
-    placeholder,
-    type = "text",
-    onChange,
-    required = true
-  }) => (
-    <div>
-      <lable className="block text-xs sm:text-sm font-medium text-slate-700 mb-1.5">
-        {label}
-      </lable>
-
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        required={required}
-        className="auth-input"
-      />
-    </div>
-  )
 
   return (
     <div className="w-full bg-white h-screen rounded-[30px] sm:rounded-[38px] grid grid-cols-1 lg:grid-cols-12 min-h-160 lg:min-h-180">
@@ -165,7 +207,7 @@ const AuthPage = () => {
               </button>
             </div>
 
-            <button type="submit" disable={loading} className="auth-btn-primary">
+            <button type="submit" disabled={loading} className="auth-btn-primary">
               {loading ? <Loading inline size="xs" /> : isLogin ? "Sign In" : "Sign Up"}
             </button>
           </form>
