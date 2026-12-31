@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from 'react'
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Navbar from './Navbar'
 import Sidebar from './Sidebar';
 import CreateAlbumModal from '../albums/createAlbumModal';
 import UploadModal from '../photos/UploadModal';
+import { useAuth } from '../../context/authContext';
+import { TailSpin } from 'react-loader-spinner';
 
 
 const AppLayout = () => {
+
+  const { token, loading } = useAuth();
 
   // Búsqueda compartida: la controla Navbar y se expone a las rutas hijas vía Outlet context.
   const [searchQuery, setSearchQuery] = useState("");
@@ -47,7 +51,19 @@ const AppLayout = () => {
   // Cierra el sidebar móvil cuando cambia la ruta.
   useEffect(() => {
     setIsMobileSidebarOpen(false)
-  }, [location.pathname])
+  }, [location.pathname]);
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center min-h-screen">
+        <TailSpin height={40} width={40} color="#0891B2" ariaLabel="loading" />
+      </div>
+    )
+  }
+
+  if (!token) {
+    return <Navigate to="login" replace />
+  }
 
 
   return (
