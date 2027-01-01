@@ -1,20 +1,35 @@
-import { DUMMY_MEDIA } from "../assets/assets";
+﻿import { DUMMY_MEDIA } from "../assets/assets";
 import api from "../config/api";
 import { USE_DUMMY_DATA } from "../config/media";
+import { cloneAlbums, dummyAlbumsStore } from "../data/dummyAlbumsStore";
 import { cloneMedia, dummyMediaStore } from "../data/dummyMediaStore";
 
 /**
- * Servicio de lectura de medios (contrato usado por AddPhotosModal y futuras vistas).
+ * Servicio de lectura de medios (contrato usado por Photos/Favorites/AddPhotosModal).
  *
- * - Dummy/local (USE_DUMMY_DATA = true): devuelve una copia de DUMMY_MEDIA con
- *   latencia simulada para que los estados de carga de la UI sean visibles.
+ * - Dummy/local (USE_DUMMY_DATA = true): filtra una copia de DUMMY_MEDIA en memoria.
  * - Real (USE_DUMMY_DATA = false): GET /api/media (soporta filtros q, type, favorite).
  *   Devuelve la misma forma `{ media: [...] }` que consumen los componentes.
  */
 export const fetchPhotos = async (params = {}) => {
   if (USE_DUMMY_DATA) {
     await new Promise((resolve) => setTimeout(resolve, 300));
-    return { media: DUMMY_MEDIA.map((m) => ({ ...m })) };
+    let media = DUMMY_MEDIA.map((m) => ({ ...m }));
+    if (params.favorite === true || params.favorite === "true") {
+      media = media.filter((m) => m.isFavorite);
+    }
+    if (params.type && params.type !== "all") {
+      media = media.filter((m) => m.type === params.type);
+    }
+    if (params.q) {
+      const q = String(params.q).toLowerCase();
+      media = media.filter(
+        (m) =>
+          m.title?.toLowerCase().includes(q) ||
+          m.objects?.some((obj) => obj.toLowerCase().includes(q)),
+      );
+    }
+    return { media };
   }
 
   const { data } = await api.get("/api/media", { params });
@@ -54,4 +69,36 @@ export const fetchStats = async () => {
 
   const { data } = await api.get("/api/media/stats");
   return data; // { success, stats: { mediaCount, imageCount, ... } }
+};
+
+/* -------- Albums -------- */
+/** Lista los álbumes del usuario. Real: GET /api/albums */
+export const fetchAlbums = async () => {
+  if (USE_DUMMY_DATA) {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    return { albums: cloneAlbums(dummyAlbumsStore.albums) };
+  }
+
+  const { data } = await api.get("/api/albums");
+  return data; // { success, count, albums }
+};
+
+/** Obtiene un álbum por id (con photos populadas). Real: GET /api/albums/:id */
+export const fetchAlbum = async (albumId) => {
+  if (USE_DUMMY_DATA) {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const found = dummyAlbumsStore.albums.find((a) => a._id === albumId);
+    if (!found) throw new Error("Album not found");
+    return {
+      album: {
+        ...found,
+        photos: Array.isArray(found.photos)
+          ? found.photos.map((p) => ({ ...p }))
+          : [],
+      },
+    };
+  }
+
+  const { data } = await api.get(`/api/albums/${albumId}`);
+  return data; // { success, album }
 };

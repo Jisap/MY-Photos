@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { FolderHeartIcon, ImageIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { TailSpin } from "react-loader-spinner";
+import toast from "react-hot-toast";
 import ConfirmPopup from "../components/ConfirmPopup";
-import { USE_DUMMY_DATA } from "../config/media";
-import { cloneAlbums, dummyAlbumsStore } from "../data/dummyAlbumsStore";
+import { fetchAlbums } from "../services/fetch";
+import { deleteAlbum } from "../services/mutations";
 
 /**
  * Página de álbumes.
@@ -16,12 +17,8 @@ import { cloneAlbums, dummyAlbumsStore } from "../data/dummyAlbumsStore";
  * - Confirmar y ejecutar el borrado de un álbum.
  *
  * Modos de origen de datos (ver src/config/media.js):
- * - Dummy/local (USE_DUMMY_DATA = true): carga una copia local de DUMMY_ALBUMS_DATA
- *   con latencia simulada. Las mutaciones (borrado) se aplican sobre `dummyAlbumsStore`,
- *   que actúa como "base de datos" en memoria durante la sesión.
- * - Real (USE_DUMMY_DATA = false): aquí debe ir el fetch/mutación contra la API.
- *   La UI ya está preparada: solo hay que reemplazar el bloque de carga del
- *   `useEffect` y la función `deleteAlbum` manteniendo su contrato.
+ * - Dummy/local (USE_DUMMY_DATA = true): los servicios usan el store en memoria.
+ * - Real (USE_DUMMY_DATA = false): GET/DELETE /api/albums vía servicios.
  */
 
 const AlbumsPage = () => {
@@ -37,38 +34,27 @@ const AlbumsPage = () => {
   // Hook de navegación de React Router para ir al detalle del álbum.
   const navigate = useNavigate();
 
-  // Carga de álbumes según el modo de datos.
-  // - Dummy: simula latencia y lee de `dummyAlbumsStore` (copia en memoria).
-  // - Real: punto único para integrar el GET /albums de la API.
-  // `cancelled` evita aplicar estado si el componente se desmonta antes de resolver.
+  // Carga de álbumes. `cancelled` evita aplicar estado si se desmonta antes de resolver.
   useEffect(() => {
     let cancelled = false;
 
-    const fetchAlbums = async () => {
+    const load = async () => {
       setLoading(true);
       try {
-        if (USE_DUMMY_DATA) {
-          // Simula latencia de red para que el estado de carga sea visible.
-          await new Promise((resolve) => setTimeout(resolve, 500));
-          // Se clona para que React no comparta referencias con el store en memoria.
-          if (!cancelled) setAlbums(cloneAlbums(dummyAlbumsStore.albums));
-          return;
-        }
-
-        // Modo real (API): reemplazar por el fetch real.
-        // Ejemplo futuro:
-        // const res = await api.get('/albums');
-        // if (!cancelled) setAlbums(res.data.albums);
-        if (!cancelled) setAlbums([]);
+        const data = await fetchAlbums();
+        if (!cancelled) setAlbums(data?.albums || []);
       } catch (error) {
         console.error(error);
-        if (!cancelled) setAlbums([]);
+        if (!cancelled) {
+          setAlbums([]);
+          toast.error(error?.response?.data?.message || "Unable to load albums.");
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
 
-    fetchAlbums();
+    load();
     // Limpieza: ignora respuestas tardías si se desmonta/cambia el efecto.
     return () => {
       cancelled = true;
@@ -82,23 +68,6 @@ const AlbumsPage = () => {
     setAlbumToDelete(album);
   };
 
-  // Elimina un álbum según el modo de datos.
-  // - Dummy: lo quita de `dummyAlbumsStore` (persiste mientras dure la sesión).
-  // - Real: punto único para integrar el DELETE /albums/:id de la API.
-  const deleteAlbum = async (id) => {
-    if (USE_DUMMY_DATA) {
-      // Simula latencia de red para que el estado "deleting" del popup sea visible.
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      dummyAlbumsStore.albums = dummyAlbumsStore.albums.filter((a) => a._id !== id);
-      return;
-    }
-
-    // Modo real (API): reemplazar por la mutación real.
-    // Ejemplo futuro:
-    // await api.delete(`/albums/${id}`);
-    throw new Error("deleteAlbum API not implemented");
-  };
-
   // Confirma el borrado: ejecuta la mutación y sincroniza el estado local de la UI.
   const handleConfirmDelete = async () => {
     if (!albumToDelete) return;
@@ -110,8 +79,10 @@ const AlbumsPage = () => {
       setAlbums((prev) => prev.filter((a) => a._id !== albumToDelete._id));
       // Cierra el popup de confirmación.
       setAlbumToDelete(null);
+      toast.success("Album deleted.");
     } catch (error) {
       console.error(error);
+      toast.error(error?.response?.data?.message || "Unable to delete album.");
     } finally {
       setDeleting(false);
     }
@@ -245,7 +216,7 @@ const AlbumsPage = () => {
         </div>
       )}
 
-      {/* Popup de confirmación: borra el álbum seleccionado (dummy o API según USE_DUMMY_DATA) */}
+      {/* Popup de confirmación: borra el álbum seleccionado */}
       {albumToDelete && (
         <ConfirmPopup
           onClose={() => setAlbumToDelete(null)}

@@ -1,26 +1,24 @@
-import { useEffect, useState } from "react";
-import { DUMMY_MEDIA } from "../assets/assets";
+﻿import { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { FilmIcon, ImageIcon, Upload } from "lucide-react";
 import { TailSpin } from "react-loader-spinner";
+import toast from "react-hot-toast";
 import PhotoGrid from "../components/photos/PhotoGrid";
 import PhotoLightbox from "../components/photos/PhotoLightbox";
-import { USE_DUMMY_DATA } from "../config/media";
 import BulkSelectionBar from "../components/photos/BulkSelectionBar";
+import { fetchPhotos } from "../services/fetch";
+import { toggleFavorite, updateMediaTrash } from "../services/mutations";
 
 /**
  * Página principal de fotos y vídeos.
  *
  * Responsabilidades:
  * - Cargar y mostrar medios (fotos/vídeos) según búsqueda y filtro de tipo.
- * - Gestionar selección múltiple y la foto activa del lightbox.
+ * - Gestionar selección múltiple, favoritos, papelera y el lightbox.
  *
  * Modos de origen de datos (ver src/config/media.js):
- * - Dummy/local (USE_DUMMY_DATA = true): carga DUMMY_MEDIA con una latencia simulada.
- *   No requiere backend ni endpoint de ImageKit.
- * - Real (USE_DUMMY_DATA = false): aquí debe ir el fetch a la API/ImageKit usando
- *   `searchQuery` y `filterType`. El renderizado de imágenes/vídeos ya alterna
- *   entre nativo e ImageKit mediante MediaImage/PhotoLightbox + la config.
+ * - Dummy/local (USE_DUMMY_DATA = true): los servicios leen del store/datos locales.
+ * - Real (USE_DUMMY_DATA = false): los servicios llaman a la API (/api/media...).
  */
 const PhotosPage = () => {
   // Contexto expuesto por AppLayout (Outlet): búsqueda y acciones compartidas.
@@ -31,106 +29,127 @@ const PhotosPage = () => {
   const [loading, setLoading] = useState(true); // controla el estado de carga
   const [selectedIds, setSelectedIds] = useState([]); // ids marcados para selección múltiple
   const [filterType, setFilterType] = useState("all"); // filtro activo: "all" | "image" | "video"
-  const [activePhoto, setActivePhoto] = useState(null); // elemento abierto en el lightbox (UI pendiente)
+  const [activePhoto, setActivePhoto] = useState(null); // elemento abierto en el lightbox
 
-  // Efecto de carga/recarga: se ejecuta al montar y cuando cambia búsqueda o filtro.
-  // `cancelled` evita aplicar estado si el efecto se limpia antes de resolver (cambio rápido de filtros).
-  useEffect(() => {
-    let cancelled = false;
-
-    const load = async () => {
-      setLoading(true);
+  // Carga/recarga de medios. `silent` evita parpadear el loader en refrescos automáticos.
+  const loadPhotos = useCallback(
+    async ({ silent = false, cancelledRef } = {}) => {
+      if (!silent) setLoading(true);
       try {
-        if (USE_DUMMY_DATA) {
-          // Modo dummy: simula latencia y usa el array local DUMMY_MEDIA.
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-          if (!cancelled) setPhotos(DUMMY_MEDIA);
-          return;
-        }
+        const params = {};
+        if (searchQuery) params.q = searchQuery;
+        if (filterType !== "all") params.type = filterType;
 
-        // Modo real (ImageKit/API): punto único para integrar el backend.
-        // Usa `searchQuery` y `filterType` para pedir los medios filtrados.
-        // Importante: asignar solo si el efecto sigue vigente (!cancelled).
-        // Ejemplo futuro:
-        // const res = await api.get('/media', { params: { q: searchQuery, type: filterType } });
-        // if (!cancelled) setPhotos(res.data.media);
-        if (!cancelled) setPhotos([]);
+        const data = await fetchPhotos(params);
+        if (cancelledRef?.current) return;
+        setPhotos(data?.media || []);
       } catch (error) {
         console.error(error);
-        if (!cancelled) setPhotos([]);
+        if (!cancelledRef?.current) {
+          setPhotos([]);
+          toast.error(
+            error?.response?.data?.message || "Unable to load your media.",
+          );
+        }
       } finally {
-        // Apaga el loading salvo que el efecto ya se haya descartado.
-        if (!cancelled) setLoading(false);
+        if (!silent && !cancelledRef?.current) setLoading(false);
       }
-    };
+    },
+    [searchQuery, filterType],
+  );
 
-    load();
-    // Limpieza: marca el efecto como cancelado para ignorar respuestas tardías.
+  // Efecto de carga: se ejecuta al montar y cuando cambia búsqueda o filtro.
+  // `cancelledRef` evita aplicar estado si el efecto se limpia antes de resolver.
+  useEffect(() => {
+    const cancelledRef = { current: false };
+    const timer = setTimeout(() => loadPhotos({ cancelledRef }), 0);
     return () => {
-      cancelled = true;
+      cancelledRef.current = true;
+      clearTimeout(timer);
     };
-  }, [searchQuery, filterType]);
+  }, [loadPhotos]);
+
+  // Recarga cuando se completa una subida (evento global emitido por AppLayout).
+  useEffect(() => {
+    const handleUploaded = () => loadPhotos({ silent: true });
+    window.addEventListener("media-uploaded", handleUploaded);
+    return () => window.removeEventListener("media-uploaded", handleUploaded);
+  }, [loadPhotos]);
 
   // Alterna la selección de una foto por id (la añade o la quita de selectedIds).
   const toggleSelect = (id) => {
     setSelectedIds((prev) =>
-      prev.includes(id) // si el id ya estaba seleccionado...
-        ? prev.filter((item) => item !== id) // ...lo quita
-        : [...prev, id], // ...si no, lo añade
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
   };
 
-  // --- Acciones (stubs): pendientes de conectar con la API real ---
-  // Alterna el favorito de un medio. Debe devolver { media } con el estado actualizado.
-  const toggleFavorite = async (id) => {
-    console.log(id);
+  // Alterna favorito y sincroniza el resultado en la lista local y en el lightbox activo.
+  const updateFavorite = async (id) => {
+    try {
+      const res = await toggleFavorite(id);
+      const nextFavorite = res?.media?.isFavorite;
+      setPhotos((prev) =>
+        prev.map((p) =>
+          p._id === id ? { ...p, isFavorite: nextFavorite ?? !p.isFavorite } : p,
+        ),
+      );
+      setActivePhoto((prev) =>
+        prev && prev._id === id
+          ? { ...prev, isFavorite: nextFavorite ?? !prev.isFavorite }
+          : prev,
+      );
+    } catch (error) {
+      console.error(error);
+      toast.error(error?.response?.data?.message || "Unable to update favorite.");
+    }
   };
 
-  // Mueve un medio a la papelera (stub local: lo quita de la lista y cierra el lightbox si estaba abierto).
+  // Mueve un medio a la papelera (restore=false) y lo quita de la vista.
   const handleTrash = async (id) => {
-    console.log(id);
-    setPhotos((prev) => prev.filter((p) => p._id !== id));
-    setSelectedIds((prev) => prev.filter((sid) => sid !== id));
-    setActivePhoto((prev) => (prev && prev._id === id ? null : prev));
+    try {
+      await updateMediaTrash(id, false);
+      setPhotos((prev) => prev.filter((p) => p._id !== id));
+      setSelectedIds((prev) => prev.filter((sid) => sid !== id));
+      setActivePhoto((prev) => (prev && prev._id === id ? null : prev));
+      toast.success("Moved to trash.");
+    } catch (error) {
+      console.error(error);
+      toast.error(error?.response?.data?.message || "Unable to move to trash.");
+    }
   };
 
   // Marca como favoritos los medios seleccionados (acción masiva).
   const handleBulkFavorite = async () => {
-    console.log(selectedIds);
+    const ids = [...selectedIds];
+    const results = await Promise.allSettled(ids.map((id) => toggleFavorite(id)));
+    const okIds = ids.filter((_, i) => results[i].status === "fulfilled");
+    if (okIds.length) {
+      setPhotos((prev) =>
+        prev.map((p) => (okIds.includes(p._id) ? { ...p, isFavorite: true } : p)),
+      );
+      toast.success(`Updated ${okIds.length} item(s).`);
+    }
+    if (okIds.length !== ids.length) {
+      toast.error("Some items could not be updated.");
+    }
+    setSelectedIds([]);
   };
 
   // Mueve a la papelera los medios seleccionados (acción masiva).
   const handleBulkTrash = async () => {
-    console.log(selectedIds);
-  };
-
-  // Alterna favorito y sincroniza el resultado en la lista local y en el lightbox activo.
-  // Nota: si `toggleFavorite` (API) no devuelve respuesta (stub), se alterna localmente.
-  const updateFavorite = async (id) => {
-    try {
-      const res = await toggleFavorite(id);
-      // Usa el valor de la API si existe; si no, invierte el favorito localmente.
-      const current = photos.find((p) => p._id === id);
-      const nextFavorite = res?.media?.isFavorite ?? !current?.isFavorite;
-
-      // Refleja el nuevo estado de favorito en la grilla.
-      setPhotos((prev) =>
-        prev.map((p) => (p._id === id ? { ...p, isFavorite: nextFavorite } : p)),
-      );
-
-      // Si la foto actual del lightbox es la misma, también la actualiza.
-      setActivePhoto((prev) =>
-        prev && prev._id === id ? { ...prev, isFavorite: nextFavorite } : prev,
-      );
-    } catch (error) {
-      console.error(error);
+    const ids = [...selectedIds];
+    const results = await Promise.allSettled(ids.map((id) => updateMediaTrash(id, false)));
+    const okIds = new Set(ids.filter((_, i) => results[i].status === "fulfilled"));
+    if (okIds.size) {
+      setPhotos((prev) => prev.filter((p) => !okIds.has(p._id)));
+      setActivePhoto((prev) => (prev && okIds.has(prev._id) ? null : prev));
+      toast.success(`Moved ${okIds.size} item(s) to trash.`);
     }
+    if (okIds.size !== ids.length) {
+      toast.error("Some items could not be moved to trash.");
+    }
+    setSelectedIds([]);
   };
-
-  // TODO (WIP): conectar con la API/flujo real de álbumes y acciones masivas.
-  void openCreateAlbum;
-  void handleBulkFavorite;
-  void handleBulkTrash;
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
@@ -193,7 +212,6 @@ const PhotosPage = () => {
 
       {/* -------- Contenido: carga / vacío / grilla -------- */}
       {loading ? (
-        // Estado de carga
         <div className="flex justify-center items-center py-20">
           <TailSpin
             height={40}
@@ -203,7 +221,6 @@ const PhotosPage = () => {
           />
         </div>
       ) : photos.length === 0 ? (
-        // Estado vacío: mensaje distinto si hay búsqueda activa + CTA para subir
         <div className="text-center py-20 px-4 xl:mt-40 bg-white rounded-3xl border border-slate-200/80 max-w-lg mx-auto">
           <h3 className="text-lg font-medium text-slate-800">
             {searchQuery ? "No Matching Media" : "Your media library is empty"}
@@ -225,7 +242,6 @@ const PhotosPage = () => {
           </button>
         </div>
       ) : (
-        // Contenido principal: grilla de medios (lightbox y barra de selección pendientes)
         <>
           <PhotoGrid
             photos={photos}
@@ -234,9 +250,6 @@ const PhotosPage = () => {
             onToggleFavorite={updateFavorite}
             onSelectPhoto={(photo) => setActivePhoto(photo)}
           />
-          {/* TODO: PhotoLightbox (usar activePhoto) */}
-
-          {/* TODO: BulkSelectionBar (acciones masivas sobre selectedIds) */}
         </>
       )}
 

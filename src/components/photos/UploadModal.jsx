@@ -1,6 +1,8 @@
-import { X } from 'lucide-react';
-import React, { useRef, useState } from 'react'
+﻿import { X, Film } from 'lucide-react';
+import { useRef, useState } from 'react'
 import toast from 'react-hot-toast';
+import { TailSpin } from 'react-loader-spinner';
+import { uploadMedia } from '../../services/mutations';
 
 const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
 
@@ -39,18 +41,25 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
       (f) => f.type.startsWith("image/") || f.type.startsWith("video/"),
     );
 
-    // 3. Ningún archivo válido → aviso y salida
+    // 3. Ningún archivo válido -> aviso y salida
     if (validFiles.length === 0) {
       toast.error("Please select valid image or video files.");
       return;
     }
 
-    // 4. Conservamos los archivos ya elegidos y añadimos los nuevos
-    const newSelected = [...selectedFiles, ...validFiles];
+    // 4. Conservamos los archivos ya elegidos y añadimos los nuevos (máx. 20)
+    const remaining = Math.max(0, 20 - selectedFiles.length);
+    const toAdd = validFiles.slice(0, remaining);
+    if (toAdd.length < validFiles.length) {
+      toast.error("You can upload up to 20 files at a time.");
+    }
+    if (toAdd.length === 0) return;
+
+    const newSelected = [...selectedFiles, ...toAdd];
     setSelectedFiles(newSelected);
 
     // 5. Construimos las miniaturas con URLs locales temporales
-    const newPreviews = validFiles.map((file) => ({
+    const newPreviews = toAdd.map((file) => ({
       url: URL.createObjectURL(file),
       isVideo: file.type.startsWith("video/"),
       name: file.name,
@@ -95,8 +104,12 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
     try {
       const res = await uploadMedia(formData);
 
-      onUploadSuccess(res.media);
+      toast.success(res?.message || "Upload complete.");
+      onUploadSuccess?.(res.media);
       handleClose();
+    } catch (error) {
+      console.error(error);
+      toast.error(error?.response?.data?.message || "Unable to upload media.");
     } finally {
       setUploading(false);
     }

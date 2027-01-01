@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react'
+﻿import { useCallback, useEffect, useState } from 'react'
 import { FolderHeartIcon, HardDriveIcon, ImageIcon, PlusIcon, StarIcon, Trash2Icon, XIcon } from 'lucide-react'
 import logo from '../../assets/logo.png'
 import { NavLink } from 'react-router-dom';
 import { DUMMY_STATS } from '../../assets/assets';
+import { USE_DUMMY_DATA } from '../../config/media';
+import { fetchStats } from '../../services/fetch';
 
 
 const Sidebar = ({
@@ -14,15 +16,32 @@ const Sidebar = ({
 
   const [stats, setStats] = useState(null);
 
-  const fetchStats = async () => {
-    setStats(DUMMY_STATS)
-  }
+  const loadStats = useCallback(async () => {
+    try {
+      if (USE_DUMMY_DATA) {
+        setStats(DUMMY_STATS);
+        return;
+      }
+      const data = await fetchStats();
+      if (data?.stats) setStats(data.stats);
+    } catch (error) {
+      // Los contadores no son críticos para la navegación; se ignora el fallo.
+      console.error(error);
+    }
+  }, []);
 
   useEffect(() => {
-    fetchStats();
-    const interval = setInterval(fetchStats, 15000);
-    return () => clearInterval(interval);
-  }, []);
+    const timer = setTimeout(() => loadStats(), 0);
+    const interval = setInterval(loadStats, 15000);
+    // Refresca al cambiar medios (subida/papelera) para mantener contadores al día.
+    const handleChanged = () => loadStats();
+    window.addEventListener("media-uploaded", handleChanged);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+      window.removeEventListener("media-uploaded", handleChanged);
+    };
+  }, [loadStats]);
 
   const storageUsed = stats?.totalBytes ? (stats.totalBytes / (1024 * 1024)).toFixed(1) : "0.0";
   const storagePercent = stats?.totalBytes ? Math.min(100, Math.max(3, Math.round((stats.totalBytes / (100 * 1024 * 1024)) * 100))) : 2;

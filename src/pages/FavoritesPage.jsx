@@ -1,35 +1,18 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom';
-import { DUMMY_MEDIA } from '../assets/assets';
 import { TailSpin } from 'react-loader-spinner';
+import toast from 'react-hot-toast';
 import PhotoGrid from '../components/photos/PhotoGrid';
 import PhotoLightbox from '../components/photos/PhotoLightbox';
+import { fetchPhotos } from '../services/fetch';
+import { toggleFavorite, updateMediaTrash } from '../services/mutations';
 
 /**
- * Página de favoritos (modo dummy/local).
+ * Página de favoritos.
  *
- * Las mutations que conectan con la API (`toggleFavorite` y `updateMediaTrash`)
- * todavía no están disponibles, así que esta página simula su efecto sobre una
- * copia local de DUMMY_MEDIA. Cuando la API esté lista, basta con reemplazar el
- * cuerpo de `updateFavorite` y `handleTrash` por las llamadas reales manteniendo
- * la misma firma asíncrona `(id) => Promise<void>` que consumen PhotoGrid y
- * PhotoLightbox.
+ * - Dummy/local (USE_DUMMY_DATA = true): los servicios leen/escriben el store local.
+ * - Real (USE_DUMMY_DATA = false): GET /api/media?favorite=true + mutations reales.
  */
-// `localMedia` actúa como "base de datos" en memoria durante la sesión:
-// - Se clona DUMMY_MEDIA (en vez de mutarlo) para no afectar a otras páginas que
-//   importan el mismo array (PhotosPage, DUMMY_ALBUM_DETAIL, etc.).
-// - Vive fuera del componente para que los cambios de isFavorite / isTrash no se
-//   pierdan al recargar por searchQuery o al navegar entre rutas. Al recargar el
-//   navegador por completo, el estado vuelve a su valor inicial.
-// - DUMMY_MEDIA tiene todos los isFavorite en false; se marcan como favoritos
-//   iniciales los mismos 4 elementos del slice(5, 9) que mostraba la página.
-const localMedia = DUMMY_MEDIA.map((media, index) => ({
-  ...media,
-  isFavorite: index >= 5 && index < 9,
-  isTrash: false,
-  trashedAt: null,
-}));
-
 const FavoritesPage = () => {
 
   // searchQuery lo controla la Navbar y se comparte vía Outlet context (AppLayout).
@@ -37,44 +20,38 @@ const FavoritesPage = () => {
 
   // Estado de datos y de UI de la página.
   const [photos, setPhotos] = useState([]); // favoritos visibles en la grilla
-  const [loading, setLoading] = useState(true); // simula latencia de carga
+  const [loading, setLoading] = useState(true); // estado de carga
   const [selectedIds, setSelectedIds] = useState([]); // ids marcados para selección múltiple
   const [activePhoto, setActivePhoto] = useState(null); // medio abierto en el lightbox
 
-  // Recarga los favoritos al montar y cada vez que cambia la búsqueda.
-  // `cancelled` + clearTimeout evitan aplicar una respuesta tardía si el usuario
-  // escribe rápido o sale de la página antes de los 500 ms simulados.
+  // Carga favoritos (y reacciona a la búsqueda). `cancelled` evita aplicar respuestas tardías.
   useEffect(() => {
     let cancelled = false;
 
-    const timer = setTimeout(() => {
-      if (cancelled) return;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const params = { favorite: true };
+        if (searchQuery) params.q = searchQuery;
+        const data = await fetchPhotos(params);
+        if (cancelled) return;
+        const items = (data?.media || []).filter((p) => p.isFavorite && !p.isTrash);
+        setPhotos(items);
+        setSelectedIds((prev) => prev.filter((id) => items.some((p) => p._id === id)));
+      } catch (error) {
+        console.error(error);
+        if (!cancelled) {
+          setPhotos([]);
+          toast.error(error?.response?.data?.message || "Unable to load favorites.");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
 
-      const query = searchQuery.trim().toLowerCase();
-      // Solo se muestran medios marcados como favorito y no enviados a la papelera.
-      // La búsqueda local filtra por título y por etiquetas de objetos (objects).
-      const favorites = localMedia.filter(
-        (p) =>
-          p.isFavorite &&
-          !p.isTrash &&
-          (!query ||
-            p.title.toLowerCase().includes(query) ||
-            p.objects?.some((obj) => obj.toLowerCase().includes(query))),
-      );
-
-      // Se clona cada objeto para que el estado de React no comparta referencias
-      // directas con `localMedia`, la fuente de verdad de las mutations.
-      setPhotos(favorites.map((p) => ({ ...p })));
-      // Limpia selecciones de medios que ya no aparecen en la lista.
-      setSelectedIds((prev) =>
-        prev.filter((id) => favorites.some((p) => p._id === id)),
-      );
-      setLoading(false);
-    }, 500);
-
+    load();
     return () => {
       cancelled = true;
-      clearTimeout(timer);
     };
   }, [searchQuery])
 
@@ -86,59 +63,62 @@ const FavoritesPage = () => {
   };
 
   // Sincroniza la UI tras quitar un medio: lo elimina de la grilla y de la
-  // selección, y cierra siempre el lightbox. Se cierra sin comparar `activePhoto._id`
-  // porque PhotoLightbox navega internamente (prev/next) sin avisar al padre, por
-  // lo que `activePhoto` puede quedar desincronizado del medio realmente visible.
+  // selección, y cierra el lightbox (el lightbox navega internamente y puede
+  // quedar desincronizado respecto a activePhoto).
   const removeFromView = (id) => {
     setPhotos((prev) => prev.filter((p) => p._id !== id));
     setSelectedIds((prev) => prev.filter((sid) => sid !== id));
-    setActivePhoto(null);
+    setActivePhoto((prev) => (prev && prev._id === id ? null : prev));
   };
 
-  // Equivale a la futura mutation `toggleFavorite(id)` sobre datos locales.
-  // En esta página todos los medios son favoritos: al alternar isFavorite a false
-  // el medio deja de pertenecer a Favorites y se retira de la vista. Si por algún
-  // caso volviera a true, permanece en la lista sin cambios visuales adicionales.
+  // Alterna favorito. En esta página, al dejar de ser favorito desaparece de la vista.
   const updateFavorite = async (id) => {
-    const media = localMedia.find((p) => p._id === id);
-    if (!media) return;
-
-    media.isFavorite = !media.isFavorite;
-
-    if (!media.isFavorite) {
-      removeFromView(id);
+    try {
+      const res = await toggleFavorite(id);
+      const nextFavorite = res?.media?.isFavorite;
+      if (nextFavorite === false) {
+        removeFromView(id);
+      } else if (typeof nextFavorite === "boolean") {
+        setPhotos((prev) => prev.map((p) => (p._id === id ? { ...p, isFavorite: nextFavorite } : p)));
+        setActivePhoto((prev) =>
+          prev && prev._id === id ? { ...prev, isFavorite: nextFavorite } : prev,
+        );
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error(error?.response?.data?.message || "Unable to update favorite.");
     }
   };
 
-  // Equivale a la futura mutation `updateMediaTrash(id)` sobre datos locales.
-  // Marca isTrash/trashedAt como haría el backend y quita isFavorite para que el
-  // medio no reaparezca en Favorites si se recarga la vista; luego limpia la UI.
+  // Mueve a papelera y quita de favoritos en la UI.
   const handleTrash = async (id) => {
-    const media = localMedia.find((p) => p._id === id);
-    if (!media) return;
-
-    media.isTrash = true;
-    media.trashedAt = new Date().toISOString();
-    media.isFavorite = false;
-
-    removeFromView(id);
+    try {
+      await updateMediaTrash(id, false);
+      removeFromView(id);
+      toast.success("Moved to trash.");
+    } catch (error) {
+      console.error(error);
+      toast.error(error?.response?.data?.message || "Unable to move to trash.");
+    }
   };
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex items-center justify-between pb-2 border-b border-slate-200/60">
-        <h2 className="text-2xl font-medium text-slate-900 tracking-tight flex items-center gap-2">
-          Favorites
-          {photos.length > 0 && (
-            <span className="text-sm font-medium text-slate-400 bg-slate-100 px-2.5 py-0.5 rounded-full">
-              {photos.length}
-            </span>
-          )}
-        </h2>
+        <div>
+          <h2 className="text-2xl font-medium text-slate-900 tracking-tight flex items-center gap-2">
+            Favorites
+            {photos.length > 0 && (
+              <span className="text-sm font-medium text-slate-400 bg-slate-100 px-2.5 py-0.5 rounded-full">
+                {photos.length}
+              </span>
+            )}
+          </h2>
 
-        <p className="text-xs text-slate-500 mt-0.5">
-          Your starred photos and videos for quick access
-        </p>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Your starred photos and videos for quick access
+          </p>
+        </div>
       </div>
 
       {loading ? (
@@ -171,9 +151,8 @@ const FavoritesPage = () => {
             onToggleFavorite={updateFavorite}
           />
 
-          {/* La key remonta el lightbox al abrir/cerrar o cambiar de foto, igual que
-              en PhotosPage: PhotoLightbox calcula su currentIndex solo al montar,
-              así que sin este remount se quedaría en -1 y nunca se mostraría. */}
+          {/* La key remonta el lightbox al abrir/cerrar o cambiar de foto para
+              reiniciar su índice interno (se calcula solo al montar). */}
           <PhotoLightbox
             key={activePhoto?._id ?? "lightbox-closed"}
             photos={photos}

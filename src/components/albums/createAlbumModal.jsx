@@ -1,6 +1,8 @@
-import { FolderPlusIcon, XIcon } from 'lucide-react';
-import React, { useState } from 'react'
+﻿import { FolderPlusIcon, XIcon } from 'lucide-react';
+import { useState } from 'react'
 import { TailSpin } from 'react-loader-spinner';
+import toast from 'react-hot-toast';
+import { createAlbum } from '../../services/mutations';
 
 const CreateAlbumModal = ({
   isOpen,
@@ -19,6 +21,29 @@ const CreateAlbumModal = ({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!title.trim()) return;
+
+    setLoading(true);
+    try {
+      const payload = {
+        title: title.trim(),
+        description: description.trim(),
+      };
+      // Incluye las fotos preseleccionadas (si las hay) al crear el álbum.
+      if (initialPhotoIds.length > 0) {
+        payload.photoIds = initialPhotoIds;
+      }
+
+      const res = await createAlbum(payload);
+      toast.success(res?.message || "Album created.");
+      onAlbumCreated?.(res.album);
+      handleClose();
+    } catch (error) {
+      console.error(error);
+      toast.error(error?.response?.data?.message || "Unable to create album.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   const handleClose = () => {
@@ -77,8 +102,7 @@ const CreateAlbumModal = ({
           {/* Aviso informativo: initialPhotoIds llega desde AppLayout con los
               IDs de fotos seleccionadas antes de abrir el modal (por defecto
               es []). Solo se muestra si hay fotos pendientes y el ternario
-              ajusta el plural: "1 photo" / "N photos". De momento es visual:
-              handleSubmit aún no crea el álbum ni añade esas fotos. */}
+              ajusta el plural: "1 photo" / "N photos". */}
           {initialPhotoIds.length > 0 && (
             <p className="text-xs text-orange-700">
               {initialPhotoIds.length} photo
