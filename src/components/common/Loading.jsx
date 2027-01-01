@@ -1,11 +1,10 @@
 import { Loader2Icon } from 'lucide-react'
-import React from 'react'
-import { LoaderIcon } from 'react-hot-toast'
 
 const Loading = ({
   className = "",
   size = "md",
-  fullScreen = false
+  fullScreen = false,
+  inline = false
 }) => {
 
   const sizeMap = {

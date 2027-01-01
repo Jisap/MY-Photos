@@ -1,10 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import logo from "../../assets/logo.png"
 import { LogOutIcon, MenuIcon, SearchIcon, SparkleIcon, UploadIcon, XIcon } from 'lucide-react'
+import { useAuth } from '../../context/authContext'
 
 const Navbar = ({ searchQuery, onSearchChange, onUploadClick, onToggleSidebar }) => {
 
-  const { user } = { user: { name: "John Doe", email: "john@example.com" } }
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const dropdownRef = useRef(null);
@@ -26,7 +29,7 @@ const Navbar = ({ searchQuery, onSearchChange, onUploadClick, onToggleSidebar })
       {/* -------- Left Side - Mobile Hamburger -------- */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         <button
-          onClick={() => { }}
+          onClick={onToggleSidebar}
           className="md:hidden p-2 -ml-1 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-full transition cursor-pointer shrink-0"
           title="Toggle Menu"
           aria-label="Toggle Navigation Menu"
@@ -102,7 +105,8 @@ const Navbar = ({ searchQuery, onSearchChange, onUploadClick, onToggleSidebar })
                 <button
                   onClick={() => {
                     setDropdownOpen(false);
-                    navigate("/login")
+                    logout();
+                    navigate("/login");
                   }}
                   className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-xl flex items-center gap-2 transition cursor-pointer"
                 >
