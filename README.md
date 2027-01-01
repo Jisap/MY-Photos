@@ -1,16 +1,46 @@
-# React + Vite
+# MyPhotos — Cliente (React + Vite)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Cliente web de MyPhotos construido con React 19, Vite, Tailwind CSS 4, React Router y Axios.
+Se comunica con el backend Express (`server/`, repositorio `MY-Photos-Backend`) y puede funcionar
+contra la API real o en modo dummy con datos locales.
 
-Currently, two official plugins are available:
+## Puesta en marcha
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm install
+cp .env.example .env   # en Windows PowerShell: Copy-Item .env.example .env
+npm run dev
+```
 
-## React Compiler
+Asegúrate de tener el backend arrancado (por defecto en `http://localhost:3000`; en `GET /` responde `Server is Live`).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Variables de entorno
 
-## Expanding the ESLint configuration
+Todas deben definirse en `.env` con prefijo `VITE_` (Vite las incrusta en el bundle en tiempo de build/arranque).
+**Tras modificar `.env`, reinicia `npm run dev`** (o vuelve a ejecutar `npm run build`). Consulta `.env.example` para el detalle completo.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+| Variable | Descripción | Ejemplo |
+| --- | --- | --- |
+| `VITE_BASE_URL` | **Origen del servidor** (sin `/api` ni barra final). Axios (`src/config/api.js`) llama a `${VITE_BASE_URL}` + rutas `/api/...`. | `http://localhost:3000` |
+| `VITE_USE_DUMMY_DATA` | `"true"` = fuerza modo dummy local; `"false"` = fuerza API real; vacío = automático (real si hay `VITE_IMAGEKIT_URL_ENDPOINT`, dummy si no). | `false` |
+| `VITE_IMAGEKIT_URL_ENDPOINT` | Endpoint público de ImageKit para `<Image>`/`<Video>` de `@imagekit/react` cuando `isImageKitEnabled` es true. Si falta en modo real, se usan `<img>`/`<video>` nativos con las URLs del servidor. | `https://ik.imagekit.io/tu_imagekit_id` |
+
+Notas de autenticación y peticiones:
+
+- `src/config/api.js` adjunta automáticamente `Authorization: Bearer <token>` leyendo el JWT de `sessionStorage` o `localStorage` (según `rememberMe`).
+- Ante un `401` en rutas protegidas se emite el evento global `auth:unauthorized` y `AuthProvider` cierra la sesión limpiando estado y storages.
+- El backend monta sus rutas bajo `/api/auth`, `/api/media` y `/api/albums` (sin prefijo adicional de versión).
+
+## Scripts
+
+- `npm run dev`: servidor de desarrollo de Vite con HMR.
+- `npm run build`: build de producción en `dist/`.
+- `npm run preview`: sirve localmente el build de producción.
+- `npm run lint`: ejecuta ESLint sobre el proyecto.
+
+## Stack (referencia)
+
+- React 19 + Vite (`@vitejs/plugin-react`)
+- React Router 7
+- Tailwind CSS 4 (`@tailwindcss/vite`)
+- Axios, `react-hot-toast`, `react-loader-spinner`, `lucide-react`, `@imagekit/react`
