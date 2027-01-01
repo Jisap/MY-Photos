@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Navbar from './Navbar'
 import Sidebar from './Sidebar';
@@ -27,31 +27,35 @@ const AppLayout = () => {
   const location = useLocation()
 
   // Estado de apertura del sidebar en móvil (se cierra automáticamente al cambiar de ruta).
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState({
-    pathname: location.pathname,
-    isOpen: false,
-  });
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(location.pathname);
 
-  // Abre el modal de álbum; opcionalmente recibe ids de fotos para incluirlas al crearlo.
+  // Ajuste de estado durante el render cuando cambia la ruta (evita efectos en cascada).
+  if (prevPathname !== location.pathname) {
+    setPrevPathname(location.pathname);
+    setIsMobileSidebarOpen(false);
+  }
+
+  // Abre el modal de álbum; acepta un id suelto o un array de ids y los normaliza
+  // siempre a un array de strings (contrato de POST /api/albums -> photoIds).
   const openCreateAlbum = (photoIds = []) => {
-    setCreateAlbumState({ isOpen: true, photoIds });
+    const list = Array.isArray(photoIds) ? photoIds : [photoIds];
+    const normalizedIds = [...new Set(list.filter(Boolean).map(String))];
+    setCreateAlbumState({ isOpen: true, photoIds: normalizedIds });
   };
 
   // Al crear el álbum: cierra el modal y navega al detalle del álbum nuevo.
   const handleAlbumCreated = (album) => {
     setCreateAlbumState({ isOpen: false, photoIds: [] });
-    navigate(`/albums/${album._id}`);
+    if (album?._id) {
+      navigate(`/albums/${album._id}`);
+    }
   };
 
   // Tras una subida exitosa, emite un evento global para que las vistas recarguen su contenido.
   const handleUploadSuccess = () => {
     window.dispatchEvent(new CustomEvent("media-uploaded"));
   };
-
-  // Cierra el sidebar móvil cuando cambia la ruta.
-  useEffect(() => {
-    setIsMobileSidebarOpen(false)
-  }, [location.pathname]);
 
   if (loading) {
     return (
@@ -72,7 +76,7 @@ const AppLayout = () => {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onUploadClick={() => setIsUploadOpen(true)}
-        onToggleSidebar={() => setIsMobileSidebarOpen((prev) => (!prev))}
+        onToggleSidebar={() => setIsMobileSidebarOpen((prev) => !prev)}
       />
 
       <div className="flex-1 flex overflow-hidden min-h-0 relative">
@@ -80,12 +84,7 @@ const AppLayout = () => {
           onCreateAlbumClick={() => openCreateAlbum()}
           onUploadClick={() => setIsUploadOpen(true)}
           isMobileOpen={isMobileSidebarOpen}
-          onCloseMobile={() =>
-            setIsMobileSidebarOpen({
-              pathname: location.pathname,
-              isOpen: false,
-            })
-          }
+          onCloseMobile={() => setIsMobileSidebarOpen(false)}
         />
 
         <main className="flex-1 overflow-y-auto min-h-0 p-4 sm:p-6 md:p-8 bg-slate-50/50">

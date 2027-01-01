@@ -19,9 +19,13 @@ const CreateAlbumModal = ({
     return null;
   }
 
+  const photoIds = (Array.isArray(initialPhotoIds) ? initialPhotoIds : [initialPhotoIds])
+    .filter(Boolean)
+    .map(String);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || loading) return;
 
     setLoading(true);
     try {
@@ -30,14 +34,14 @@ const CreateAlbumModal = ({
         description: description.trim(),
       };
       // Incluye las fotos preseleccionadas (si las hay) al crear el álbum.
-      if (initialPhotoIds.length > 0) {
-        payload.photoIds = initialPhotoIds;
+      if (photoIds.length > 0) {
+        payload.photoIds = photoIds;
       }
 
       const res = await createAlbum(payload);
       toast.success(res?.message || "Album created.");
-      onAlbumCreated?.(res.album);
       handleClose();
+      onAlbumCreated?.(res.album);
     } catch (error) {
       console.error(error);
       toast.error(error?.response?.data?.message || "Unable to create album.");
@@ -63,7 +67,12 @@ const CreateAlbumModal = ({
             <h3 className="font-medium text-slate-700 text-base">New Album</h3>
           </div>
 
-          <button className="p-1.5 cursor-pointer" onClick={handleClose}>
+          <button
+            type="button"
+            className="p-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            onClick={handleClose}
+            disabled={loading}
+          >
             <XIcon className="size-5 text-slate-400 hover:text-slate-600" />
           </button>
         </div>
@@ -103,10 +112,10 @@ const CreateAlbumModal = ({
               IDs de fotos seleccionadas antes de abrir el modal (por defecto
               es []). Solo se muestra si hay fotos pendientes y el ternario
               ajusta el plural: "1 photo" / "N photos". */}
-          {initialPhotoIds.length > 0 && (
+          {photoIds.length > 0 && (
             <p className="text-xs text-orange-700">
-              {initialPhotoIds.length} photo
-              {initialPhotoIds.length === 1 ? "" : "s"} will be added
+              {photoIds.length} photo
+              {photoIds.length === 1 ? "" : "s"} will be added
               automatically
             </p>
           )}
@@ -115,7 +124,8 @@ const CreateAlbumModal = ({
             <button
               type="button"
               onClick={handleClose}
-              className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200/60 rounded-full font-medium transition cursor-pointer"
+              disabled={loading}
+              className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200/60 rounded-full font-medium transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Cancel
             </button>
