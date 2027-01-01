@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { MopIcon, PlayIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 import { TailSpin } from "react-loader-spinner";
+import toast from "react-hot-toast";
 import PageHeader from "../components/PageHeader";
 import ConfirmPopup from "../components/ConfirmPopup";
 import MediaImage from "../components/photos/MediaImage";
@@ -32,6 +33,7 @@ const TrashPage = () => {
   const [loading, setLoading] = useState(true); // controla el indicador de carga
   const [confirmAction, setConfirmAction] = useState(null); // acción pendiente de confirmar: { type: "empty" } | { type: "delete", id }
   const [confirmLoading, setConfirmLoading] = useState(false); // evita acciones duplicadas mientras se confirma
+  const [restoringIds, setRestoringIds] = useState([]); // ids que se están restaurando en este momento
 
   // Carga de la papelera según el modo de datos (dummy/API vía fetchTrash).
   // `cancelled` evita aplicar estado si el componente se desmonta antes de resolver.
@@ -45,7 +47,10 @@ const TrashPage = () => {
         if (!cancelled) setPhotos(data.media || []);
       } catch (error) {
         console.error(error);
-        if (!cancelled) setPhotos([]);
+        if (!cancelled) {
+          setPhotos([]);
+          toast.error(error?.response?.data?.message || "Unable to load trash.");
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -71,11 +76,20 @@ const TrashPage = () => {
   // Restaura un medio: `updateMediaTrash(id, true)` quita isTrash en el store/API.
   // Se sincroniza la grilla local sin recargar; en modo real la mutación es el punto único.
   const handleRestore = async (id) => {
+    if (restoringIds.includes(id)) return;
+
+    setRestoringIds((prev) => [...prev, id]);
     try {
-      await updateMediaTrash(id, true);
+      const res = await updateMediaTrash(id, true);
       setPhotos((prev) => prev.filter((p) => p._id !== id));
+      toast.success(res?.message || "Media restored to your library.");
+      // Notifica a Sidebar/PhotosPage para que refresquen contadores y listado.
+      window.dispatchEvent(new Event("media-uploaded"));
     } catch (error) {
       console.error(error);
+      toast.error(error?.response?.data?.message || "Unable to restore media.");
+    } finally {
+      setRestoringIds((prev) => prev.filter((rid) => rid !== id));
     }
   };
 
@@ -87,24 +101,34 @@ const TrashPage = () => {
   // Ejecuta la acción confirmada (vaciar papelera o borrar un medio) y actualiza
   // el estado local sin necesidad de refetch. El popup se cierra solo si hay éxito.
   const handleConfirm = async () => {
-    if (!confirmAction) {
+    if (!confirmAction || confirmLoading) {
       return;
     }
 
+    const { type, id } = confirmAction;
     setConfirmLoading(true);
 
     try {
-      if (confirmAction.type === "empty") {
-        await emptyTrash();
+      if (type === "empty") {
+        const res = await emptyTrash();
         setPhotos([]);
-      } else if (confirmAction.type === "delete") {
-        await deleteMediaPermanent(confirmAction.id);
-        setPhotos((prev) => prev.filter((p) => p._id !== confirmAction.id));
+        toast.success(res?.message || "Trash emptied.");
+      } else if (type === "delete") {
+        const res = await deleteMediaPermanent(id);
+        setPhotos((prev) => prev.filter((p) => p._id !== id));
+        toast.success(res?.message || "Item permanently deleted.");
       }
 
+      window.dispatchEvent(new Event("media-uploaded"));
       setConfirmAction(null);
     } catch (error) {
       console.error(error);
+      toast.error(
+        error?.response?.data?.message ||
+          (type === "empty"
+            ? "Unable to empty trash."
+            : "Unable to permanently delete this item."),
+      );
     } finally {
       setConfirmLoading(false);
     }
@@ -200,7 +224,8 @@ const TrashPage = () => {
                     {/* Restaura el medio a la librería sin confirmación (es reversible) */}
                     <button
                       onClick={() => handleRestore(photo._id)}
-                      className="p-1.5 hover:bg-blue-50 text-blue-600 rounded-lg transition cursor-pointer"
+                      disabled={restoringIds.includes(photo._id)}
+                      className="p-1.5 hover:bg-blue-50 text-blue-600 rounded-lg transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Restore to library"
                     >
                       <RotateCcwIcon className="size-3.5" />

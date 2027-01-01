@@ -77,9 +77,9 @@ const AuthPage = () => {
 
     try {
       if (isLogin) {
-        await login(form.email, form.password);
+        await login(form.email, form.password, form.rememberMe);
       } else {
-        await register(form.name, form.email, form.password);
+        await register(form.name, form.email, form.password, form.rememberMe);
       }
 
       navigate("/");

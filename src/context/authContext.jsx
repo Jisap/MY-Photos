@@ -1,53 +1,48 @@
 // Contexto de autenticación de la aplicación: mantiene la sesión del usuario
-// (token JWT + perfil), la sincroniza con localStorage y la expone a toda la app.
+// (token JWT + perfil), la sincroniza con localStorage o sessionStorage (según
+// `rememberMe`) y la expone a toda la app.
 // Se apoya en la instancia de axios `config/api.js` y en los endpoints /api/auth/*.
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import api from "../config/api";
+import api, {
+  clearStoredAuth,
+  getStoredToken,
+  getStoredUser,
+  saveStoredAuth,
+  updateStoredUser,
+} from "../config/api";
 
 const AuthContext = createContext(undefined)
-
-// Lee y parsea el usuario persistido; si el JSON está corrupto, lo descarta.
-const readStoredUser = () => {
-  const saved = localStorage.getItem("user");
-  if (!saved) return null;
-  try {
-    return JSON.parse(saved);
-  } catch {
-    localStorage.removeItem("user");
-    return null;
-  }
-};
 
 /* -------- Auth Provider -------- */
 /**
  * Proveedor de autenticación montado en `main.jsx` por encima de `<App />`.
  * Mantiene el estado de sesión (`token`, `user`, `loading`) sincronizado con
- * localStorage y expone `login`, `register` y `logout` a través del contexto.
- * Flujo: restaurar sesión desde localStorage -> verificar el token con
- * GET /api/auth/me -> actualizar el perfil -> desactivar `loading`.
+ * localStorage (rememberMe=true) o sessionStorage (rememberMe=false) y expone
+ * `login`, `register` y `logout` a través del contexto.
+ * Flujo: restaurar sesión del storage activo -> verificar el token con
+ * GET /api/auth/me -> actualizar el perfil en el mismo storage -> desactivar `loading`.
  * La instancia `api` añade el JWT en la cabecera Authorization; las rutas del
  * backend se invocan con el prefijo /api (VITE_BASE_URL es solo el origen).
- * Errores: si falla la verificación se cierra la sesión local; `login`/`register`
- * propagan el error al componente que los llama (p. ej. AuthPage).
+ * Errores: si el token es inválido/expirado (401/403) se cierra la sesión local;
+ * `login`/`register` propagan el error al componente que los llama (AuthPage).
  */
 export const AuthProvider = ({ children }) => {
 
-  // --- 1. Restauración de la sesión desde localStorage ---
+  // --- 1. Restauración de la sesión desde el storage donde esté guardada ---
   // El token se guarda como texto y el perfil `user` como JSON serializado.
-  const [token, setToken] = useState(() => localStorage.getItem("token"))
-  const [user, setUser] = useState(() => readStoredUser());
+  const [token, setToken] = useState(() => getStoredToken())
+  const [user, setUser] = useState(() => getStoredUser());
 
   // `loading` bloquea las rutas protegidas hasta comprobar si la sesión es válida.
   const [loading, setLoading] = useState(true);
 
   // --- 2. Cierre de sesión ---
   // Se define antes del efecto de verificación para poder invocarla si el token falla.
-  // Limpia el estado y localStorage; el cambio de `token` detiene la verificación.
+  // Limpia el estado y ambos storages; el cambio de `token` detiene la verificación.
   const logout = useCallback(() => {
     setToken(null)
     setUser(null)
-    localStorage.removeItem("token")
-    localStorage.removeItem("user")
+    clearStoredAuth()
   }, [])
 
   // El interceptor de respuesta (api.js) emite "auth:unauthorized" ante un 401
@@ -66,10 +61,10 @@ export const AuthProvider = ({ children }) => {
         try {
           // Valida el JWT y recupera el perfil actual desde la BD (GET /api/auth/me).
           const res = await api.get("/api/auth/me");
-          // Sincronizamos el usuario obtenido en estado y en localStorage.
+          // Sincronizamos el usuario en estado y en el MISMO storage de la sesión.
           if (res.data.user) {
             setUser(res.data.user);
-            localStorage.setItem("user", JSON.stringify(res.data.user))
+            updateStoredUser(res.data.user);
           }
         } catch (error) {
           // Solo cerramos sesión ante token inválido/expirado (401/403).
@@ -90,27 +85,26 @@ export const AuthProvider = ({ children }) => {
 
   // --- 4. Inicio de sesión ---
   // Envía las credenciales a POST /api/auth/login y recibe { token, user }.
-  const login = async (email, password) => {
+  // `rememberMe` decide si la sesión persiste tras cerrar el navegador.
+  const login = async (email, password, rememberMe = true) => {
     const res = await api.post("/api/auth/login", { email, password })
     const { token: receivedToken, user: receivedUser } = res.data;
-    // Guardamos la sesión en React (re-render) y en localStorage (persistencia
-    // tras recargar; el interceptor de api.js lee "token" de ahí).
+    // Primero persistimos (limpia el otro storage) y luego actualizamos React para
+    // que cualquier petición disparada tras el re-render ya tenga token disponible.
+    saveStoredAuth({ token: receivedToken, user: receivedUser }, rememberMe);
     setToken(receivedToken);
     setUser(receivedUser);
-    localStorage.setItem("token", receivedToken);
-    localStorage.setItem("user", JSON.stringify(res.data.user));
   }
 
   // --- 5. Registro de usuario ---
   // Crea la cuenta con POST /api/auth/register e inicia sesión con el JWT devuelto.
-  const register = async (name, email, password) => {
+  const register = async (name, email, password, rememberMe = true) => {
     const res = await api.post("/api/auth/register", { name, email, password })
     const { token: receivedToken, user: receivedUser } = res.data;
-    // Igual que en login: sincronizamos estado y localStorage.
+    // Igual que en login: persistimos en el storage elegido y sincronizamos React.
+    saveStoredAuth({ token: receivedToken, user: receivedUser }, rememberMe);
     setToken(receivedToken);
     setUser(receivedUser);
-    localStorage.setItem("token", receivedToken);
-    localStorage.setItem("user", JSON.stringify(res.data.user));
   }
 
   // --- 6. Exposición del contexto ---

@@ -119,17 +119,52 @@ const PhotosPage = () => {
   };
 
   // Marca como favoritos los medios seleccionados (acción masiva).
+  // La API de favorito AL TERNA el estado (no fija true): para que "Favorite" sea
+  // idempotente solo alternamos los que aún no son favoritos y los que ya lo son
+  // los conservamos. Reflejamos en la UI el `isFavorite` real devuelto por la API.
   const handleBulkFavorite = async () => {
     const ids = [...selectedIds];
-    const results = await Promise.allSettled(ids.map((id) => toggleFavorite(id)));
-    const okIds = ids.filter((_, i) => results[i].status === "fulfilled");
-    if (okIds.length) {
+    if (ids.length === 0) return;
+
+    const selectedSet = new Set(ids);
+    const toToggle = photos
+      .filter((p) => selectedSet.has(p._id) && !p.isFavorite)
+      .map((p) => p._id);
+
+    const nextFavoriteById = new Map(
+      photos
+        .filter((p) => selectedSet.has(p._id) && p.isFavorite)
+        .map((p) => [p._id, true]),
+    );
+
+    const results = await Promise.allSettled(toToggle.map((id) => toggleFavorite(id)));
+    let failedCount = 0;
+
+    toToggle.forEach((id, i) => {
+      if (results[i].status === "fulfilled") {
+        const value = results[i].value?.media?.isFavorite;
+        nextFavoriteById.set(id, typeof value === "boolean" ? value : true);
+      } else {
+        failedCount += 1;
+      }
+    });
+
+    if (nextFavoriteById.size > 0) {
       setPhotos((prev) =>
-        prev.map((p) => (okIds.includes(p._id) ? { ...p, isFavorite: true } : p)),
+        prev.map((p) =>
+          nextFavoriteById.has(p._id)
+            ? { ...p, isFavorite: nextFavoriteById.get(p._id) }
+            : p,
+        ),
       );
-      toast.success(`Updated ${okIds.length} item(s).`);
+      setActivePhoto((prev) =>
+        prev && nextFavoriteById.has(prev._id)
+          ? { ...prev, isFavorite: nextFavoriteById.get(prev._id) }
+          : prev,
+      );
+      toast.success(`Favorited ${ids.length - failedCount} item(s).`);
     }
-    if (okIds.length !== ids.length) {
+    if (failedCount > 0) {
       toast.error("Some items could not be updated.");
     }
     setSelectedIds([]);
