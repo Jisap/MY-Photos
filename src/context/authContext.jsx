@@ -1,10 +1,22 @@
 // Contexto de autenticación de la aplicación: mantiene la sesión del usuario
 // (token JWT + perfil), la sincroniza con localStorage y la expone a toda la app.
 // Se apoya en la instancia de axios `config/api.js` y en los endpoints /api/auth/*.
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import api from "../config/api";
 
 const AuthContext = createContext(undefined)
+
+// Lee y parsea el usuario persistido; si el JSON está corrupto, lo descarta.
+const readStoredUser = () => {
+  const saved = localStorage.getItem("user");
+  if (!saved) return null;
+  try {
+    return JSON.parse(saved);
+  } catch {
+    localStorage.removeItem("user");
+    return null;
+  }
+};
 
 /* -------- Auth Provider -------- */
 /**
@@ -23,10 +35,7 @@ export const AuthProvider = ({ children }) => {
   // --- 1. Restauración de la sesión desde localStorage ---
   // El token se guarda como texto y el perfil `user` como JSON serializado.
   const [token, setToken] = useState(() => localStorage.getItem("token"))
-  const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem("user");
-    return saved ? JSON.parse(saved) : null
-  });
+  const [user, setUser] = useState(() => readStoredUser());
 
   // `loading` bloquea las rutas protegidas hasta comprobar si la sesión es válida.
   const [loading, setLoading] = useState(true);
@@ -34,12 +43,20 @@ export const AuthProvider = ({ children }) => {
   // --- 2. Cierre de sesión ---
   // Se define antes del efecto de verificación para poder invocarla si el token falla.
   // Limpia el estado y localStorage; el cambio de `token` detiene la verificación.
-  const logout = () => {
+  const logout = useCallback(() => {
     setToken(null)
     setUser(null)
     localStorage.removeItem("token")
     localStorage.removeItem("user")
-  }
+  }, [])
+
+  // El interceptor de respuesta (api.js) emite "auth:unauthorized" ante un 401
+  // en peticiones protegidas: cerramos sesión desde el estado de React.
+  useEffect(() => {
+    const handleUnauthorized = () => logout();
+    window.addEventListener("auth:unauthorized", handleUnauthorized);
+    return () => window.removeEventListener("auth:unauthorized", handleUnauthorized);
+  }, [logout]);
 
   // --- 3. Verificación del token al montar / cambiar de token ---
   useEffect(() => {
@@ -54,9 +71,13 @@ export const AuthProvider = ({ children }) => {
             setUser(res.data.user);
             localStorage.setItem("user", JSON.stringify(res.data.user))
           }
-        } catch {
-          // Token inválido/expirado o perfil no disponible: cerramos la sesión local.
-          logout();
+        } catch (error) {
+          // Solo cerramos sesión ante token inválido/expirado (401/403).
+          // Un fallo de red u otro error transitorio no debe expulsar al usuario.
+          const status = error?.response?.status;
+          if (status === 401 || status === 403) {
+            logout();
+          }
         }
       }
       // Verificación terminada: se permite renderizar la aplicación.
@@ -65,7 +86,7 @@ export const AuthProvider = ({ children }) => {
 
     verifyToken();
 
-  }, [token]);
+  }, [token, logout]);
 
   // --- 4. Inicio de sesión ---
   // Envía las credenciales a POST /api/auth/login y recibe { token, user }.
@@ -110,6 +131,7 @@ export const AuthProvider = ({ children }) => {
  * Requiere estar dentro de `<AuthProvider>` (montado en `main.jsx`).
  * Errores: lanza una excepción si se usa fuera del proveedor.
  */
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => {
   const context = useContext(AuthContext);
   // Guarda de seguridad para detectar un uso incorrecto del hook.
