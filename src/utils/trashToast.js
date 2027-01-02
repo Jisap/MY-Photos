@@ -11,8 +11,12 @@ import TrashUndoToast from "../components/TrashUndoToast";
  * @param {Object} options
  * @param {string} options.message - Mensaje principal (p. ej. "Moved to trash.").
  * @param {() => Promise<boolean>} options.onUndo - Callback que restaura los medios
- *   mediante `updateMediaTrash(id, true)`, actualiza el estado local y devuelve
- *   `true` si se restauró (o `false` si falló, mostrando su propio `toast.error`).
+ *   mediante `updateMediaTrash(id, true)` y actualiza el estado local de la página.
+ *   Devuelve `true` para cerrar el toast (restauración completa o parcial: en las páginas,
+ *   si solo fallan algunos en lote, se reinsertan los restaurados, se muestra un
+ *   `toast.error` avisando del fallo parcial y aun así se devuelve `true`). Devuelve `false`
+ *   para mantener el toast abierto y reactivar el botón para reintentar (cuando no se
+ *   restauró ninguno, tras mostrar su propio `toast.error`).
  * @param {number} [options.duration=6000] - Tiempo visible del toast en ms.
  */
 export const showTrashUndoToast = ({ message, onUndo, duration = 6000 }) => {

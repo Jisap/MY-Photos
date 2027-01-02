@@ -4,6 +4,21 @@ import logo from "../../assets/logo.png"
 import { LogOutIcon, MenuIcon, SearchIcon, SparkleIcon, UploadIcon, XIcon } from 'lucide-react'
 import { useAuth } from '../../context/authContext'
 
+/**
+ * Barra superior de navegación.
+ *
+ * - Muestra hamburguesa (móvil), logo, buscador central (solo en `/` y `/favorites`),
+ *   botón de subida y menú de perfil/logout (se cierra al hacer click fuera).
+ * - El input de búsqueda es controlado y actualiza `searchQuery` al instante en cada
+ *   pulsación (y lo vacía con la X); el debounce de las peticiones a la API lo aplican
+ *   las páginas que consumen `searchQuery` (PhotosPage y FavoritesPage).
+ *
+ * Props:
+ * - searchQuery: texto actual de búsqueda.
+ * - onSearchChange(value): callback al escribir o limpiar la búsqueda.
+ * - onUploadClick: abre el modal global de subida.
+ * - onToggleSidebar: alterna la apertura del Sidebar en móvil.
+ */
 const Navbar = ({ searchQuery, onSearchChange, onUploadClick, onToggleSidebar }) => {
 
   const { user, logout } = useAuth();
@@ -49,7 +64,7 @@ const Navbar = ({ searchQuery, onSearchChange, onUploadClick, onToggleSidebar })
         </h1>
       </div>
 
-      {/* -------- Center Search Bar -------- */}
+      {/* -------- Center Search Bar (solo en `/` y `/favorites`; en otras rutas se reserva el espacio flexible) -------- */}
       {isSearchRoute ? (
       <div className="flex-1 max-w-2xl relative">
         <div className="flex items-center bg-slate-100 focus-within:bg-cyan-50 transition-all rounded-full px-3 py-1.5 sm:px-4 sm:py-2 border border-transparent focus-within:border-cyan-500">

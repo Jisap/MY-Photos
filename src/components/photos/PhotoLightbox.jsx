@@ -21,24 +21,37 @@ import { isImageKitEnabled, IMAGEKIT_URL_ENDPOINT } from "../../config/media";
 /**
  * Lightbox para ver fotos/vídeos en pantalla completa.
  *
- * Soporta dos modos de renderizado de medios (controlados por src/config/media.js):
- * - ImageKit habilitado: usa <Image> / <Video> de @imagekit/react, lo que permite
- *   optimización/transformaciones desde el endpoint de ImageKit.
- * - Dummy/local (o sin endpoint): usa <img> / <video> nativos con la URL tal cual.
+ * Soporta dos modos de renderizado según `isImageKitEnabled` de `src/config/media.js`
+ * (`isImageKitEnabled = !USE_DUMMY_DATA && !!IMAGEKIT_URL_ENDPOINT`):
+ * - ImageKit habilitado: usa `<Image>` / `<Video>` de `@imagekit/react` con
+ *   `urlEndpoint={IMAGEKIT_URL_ENDPOINT}` y `src={activePhoto.url}` (ruta o URL del asset
+ *   esperada por ImageKit dentro de ese endpoint).
+ * - Modo dummy/local o sin endpoint: usa `<img>` / `<video>` nativos con la URL tal cual.
  *
- * Implicación: en modo ImageKit, `src` debe ser la ruta/URL que ImageKit espera
- * (normalmente la ruta del asset dentro del endpoint). En modo dummy, `src` es la
- * URL local (p. ej. "/images/..."). La estructura del objeto `photo` es la misma.
+ * Navegación e índice:
+ * - Mantiene `currentIndex` como estado interno calculado SOLO al montar a partir de
+ *   `currentPhoto._id` (si no lo encuentra en `photos`, cae a 0). No se recalcula en un
+ *   efecto si cambian `currentPhoto` o `photos` sin remontar.
+ * - Por eso las tres páginas que lo usan (`PhotosPage`, `FavoritesPage`, `AlbumDetailPage`)
+ *   lo montan con `key={activePhoto?._id ?? "lightbox-closed"}`: al abrir otro medio o
+ *   cerrarlo, React remonta el componente y reinicia `currentIndex` y `showInfo`.
+ * - Navegación cíclica con botones (visibles si `photos.length > 1`) y flechas del teclado
+ *   (`ArrowLeft`/`ArrowRight`), y cierre con `Escape` (listener en `window`). Prev/next
+ *   solo cambian `currentIndex` interno: `currentPhoto` del padre sigue apuntando al medio
+ *   con el que se abrió (pendiente mejora #4: sincronizar foto activa con la página padre).
  *
  * Props:
- * - photos: lista completa de medios (para navegar prev/next).
- * - currentPhoto: medio actualmente abierto; si es null, no se renderiza.
- * - onClose: cierra el lightbox.
+ * - photos: lista de medios para navegar prev/next (contador "X of N" sobre `photos.length`).
+ * - currentPhoto: medio inicial a mostrar; si es null o el índice queda fuera de `photos`, no renderiza.
+ * - onClose: cierra el lightbox (botón X o tecla Escape).
  * - onToggleFavorite(id): alterna favorito del medio activo.
- * - onTrashPhoto(id): opcional; mueve el medio activo a la papelera (si no se pasa, no se muestra el botón).
+ * - onTrashPhoto(id): opcional; mueve el medio activo a la papelera (botón papelera).
  * - onRemoveFromAlbum(id): opcional; quita el medio del álbum actual sin moverlo a papelera
- *   (usado en AlbumDetailPage; muestra icono y tooltip propios).
- * - onAddToAlbum(photo): opcional; abre el flujo para agregar el medio a un álbum.
+ *   (botón `FolderMinus`, tooltip "Remove from album"). Es independiente de `onTrashPhoto`:
+ *   `AlbumDetailPage` pasa ambos y se ven los dos botones; `PhotosPage` y `FavoritesPage`
+ *   solo pasan `onTrashPhoto`.
+ * - onAddToAlbum(photo): opcional; si se pasa, muestra el botón que llama a `onAddToAlbum(activePhoto)`
+ *   con el objeto completo del medio activo.
  */
 const PhotoLightbox = ({
   photos = [],
@@ -51,9 +64,9 @@ const PhotoLightbox = ({
 }) => {
   const [showInfo, setShowInfo] = useState(false); // muestra/oculta el panel de detalles
   // Índice del medio activo dentro de `photos`.
-  // Se inicializa al montar: el padre (PhotosPage) remonta este componente con
-  // `key={activePhoto._id}` al abrir/cambiar de foto, así el índice arranca correcto
-  // sin necesidad de sincronizar estado dentro de un effect.
+  // Se inicializa SOLO al montar: los padres (`PhotosPage`, `FavoritesPage`, `AlbumDetailPage`)
+  // pasan `key={activePhoto?._id ?? "lightbox-closed"}` para remontar al abrir/cambiar de
+  // foto y que el índice arranque correcto sin sincronizar estado en un effect.
   const [currentIndex, setCurrentIndex] = useState(() => {
     if (!currentPhoto) return -1;
     const idx = photos.findIndex((p) => p._id === currentPhoto._id);
@@ -101,8 +114,9 @@ const PhotoLightbox = ({
     activePhoto.format === "webm" ||
     activePhoto.url?.endsWith(".mp4");
 
-  // Descarga el archivo original usando la URL disponible.
-  // En modo ImageKit, la URL del asset puede ser la del endpoint/CDN.
+  // Descarga el archivo original usando `activePhoto.url` (con `<a download target="_blank">` temporal).
+  // Nota: al ser URL cross-origin (CDN/ImageKit), los navegadores suelen ignorar el atributo
+  // `download` y abrir el recurso en una pestaña nueva en lugar de forzar la descarga directa.
   const handleDownload = () => {
     const link = document.createElement("a");
     link.href = activePhoto.url;
@@ -267,7 +281,7 @@ const PhotoLightbox = ({
               className="max-w-full max-h-full object-contain rounded-lg transition-all duration-200"
             />
           ) : (
-            // Imagen nativa (modo dummy/local).
+            // Imagen nativa (modo dummy/local o sin endpoint de ImageKit).
             <img
               key={activePhoto._id}
               src={activePhoto.url}

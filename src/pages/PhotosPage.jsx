@@ -15,8 +15,14 @@ import { toggleFavorite, updateMediaTrash } from "../services/mutations";
  * Página principal de fotos y vídeos.
  *
  * Responsabilidades:
- * - Cargar y mostrar medios (fotos/vídeos) según búsqueda y filtro de tipo.
- * - Gestionar selección múltiple, favoritos, papelera y el lightbox.
+ * - Cargar y mostrar medios no archivados en papelera (`isTrash: false` en real) según
+ *   búsqueda de Navbar con debounce de 350 ms (`appliedQuery`) y filtro `filterType`
+ *   ("all" | "image" | "video").
+ * - Mostrar estados vacíos diferenciados (búsqueda sin resultados, filtro sin resultados
+ *   o biblioteca totalmente vacía) con botones para limpiar búsqueda/filtros o subir.
+ * - Gestionar selección múltiple y acciones en lote (favorito idempotente, añadir a álbum
+ *   y papelera con Undo), favoritos individuales, papelera individual con Undo (toast
+ *   con botón "Undo" que restaura y reinserta en su posición) y lightbox.
  *
  * Modos de origen de datos (ver src/config/media.js):
  * - Dummy/local (USE_DUMMY_DATA = true): los servicios leen del store/datos locales.
@@ -68,8 +74,10 @@ const PhotosPage = () => {
     [appliedQuery, filterType],
   );
 
-  // Efecto de carga: se ejecuta al montar y cuando cambia búsqueda o filtro.
-  // `cancelledRef` evita aplicar estado si el efecto se limpia antes de resolver.
+  // Efecto de carga: se ejecuta al montar y cuando cambia la búsqueda ya con debounce
+  // (`appliedQuery`) o el filtro de tipo (`filterType`), vía `loadPhotos` (deps de useCallback).
+  // El `setTimeout(..., 0)` evita setState síncrono en el cuerpo del efecto y `cancelledRef`
+  // descarta respuestas tardías cuando el efecto se limpia antes de resolver la petición.
   useEffect(() => {
     const cancelledRef = { current: false };
     const timer = setTimeout(() => loadPhotos({ cancelledRef }), 0);
@@ -79,7 +87,9 @@ const PhotosPage = () => {
     };
   }, [loadPhotos]);
 
-  // Recarga cuando se completa una subida (evento global emitido por AppLayout).
+  // Recarga silenciosa (sin activar `loading`) al recibir `"media-uploaded"`, evento
+  // global emitido tras subidas (AppLayout) y también tras papelera/restauraciones
+  // desde esta u otras vistas. La limpieza del listener evita duplicados al cambiar deps.
   useEffect(() => {
     const handleUploaded = () => loadPhotos({ silent: true });
     window.addEventListener("media-uploaded", handleUploaded);
@@ -158,8 +168,8 @@ const PhotosPage = () => {
     }
   };
 
-  // Marca como favoritos los medios seleccionados (acción masiva).
-  // La API de favorito AL TERNA el estado (no fija true): para que "Favorite" sea
+  // Marca como favoritos los medios seleccionados (acción masiva; el botón usa favoriteAction="add" por defecto).
+  // La API de favorito alterna el estado (no fija true): para que "Favorite" sea
   // idempotente solo alternamos los que aún no son favoritos y los que ya lo son
   // los conservamos. Reflejamos en la UI el `isFavorite` real devuelto por la API.
   const handleBulkFavorite = async () => {
@@ -354,7 +364,7 @@ const PhotosPage = () => {
         </div>
       </div>
 
-      {/* -------- Contenido: carga inicial / vacío filtrado / vacío total / grilla -------- */}
+      {/* -------- Contenido: loader (solo si no hay fotos) / búsqueda sin resultados / filtro sin resultados / biblioteca vacía / grilla -------- */}
       {loading && photos.length === 0 ? (
         <div className="flex justify-center items-center py-20">
           <TailSpin

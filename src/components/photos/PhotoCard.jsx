@@ -13,12 +13,17 @@ import MediaImage from "./MediaImage";
  *
  * Props:
  * - photo: medio a renderizar ({ _id, url, thumbnailUrl, title, mediaType, format, isFavorite }).
- * - isSelected: indica si el medio está seleccionado.
- * - onToggleSelect: alterna la selección (se dispara desde el checkbox).
- * - onToggleFavorite: alterna el estado de favorito.
- * - onClick: abre el medio (p. ej. lightbox) al hacer click en la tarjeta.
- * - onRemoveFromAlbum: opcional; si se pasa, muestra el botón para quitar del álbum.
- * - onTrashPhoto: opcional; si se pasa, muestra el botón (siempre visible) para mover a papelera.
+ * - isSelected: indica si el medio está seleccionado (checkbox marcado y siempre visible).
+ * Callbacks (PhotoCard les pasa el evento de click y hace `stopPropagation` en los
+ * botones de acción; PhotoGrid los envuelve para invocarlos con `photo._id`):
+ * - onToggleSelect: alterna la selección (botón checkbox; visible al hover o si está seleccionado).
+ * - onToggleFavorite: alterna el estado de favorito (siempre visible si ya es favorito;
+ *   si no lo es, solo aparece al pasar el cursor sobre la tarjeta).
+ * - onClick: abre el medio (p. ej. lightbox) al hacer click en cualquier parte de la tarjeta.
+ * - onRemoveFromAlbum: opcional; si se pasa, muestra el botón (icono X, siempre visible)
+ *   para quitar el medio del álbum actual SIN enviarlo a papelera.
+ * - onTrashPhoto: opcional; si se pasa, muestra el botón (icono papelera, siempre visible)
+ *   para mover el medio a la papelera (borrado lógico, independiente de `onRemoveFromAlbum`).
  */
 const PhotoCard = ({
   photo,
@@ -128,7 +133,7 @@ const PhotoCard = ({
             </button>
           )}
 
-          {/* Alternar favorito */}
+          {/* Alternar favorito (siempre visible si isFavorite; solo al hover si no lo es) */}
           <button
             onClick={(e) => {
               e.stopPropagation();

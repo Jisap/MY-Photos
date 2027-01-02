@@ -16,20 +16,28 @@ import { deleteAlbum, removePhotoFromAlbum, toggleFavorite, updateMediaTrash } f
  * Página de detalle de un álbum.
  *
  * Responsabilidades:
- * - Cargar y mostrar un álbum por id (metadatos y fotos).
- * - Agregar fotos/vídeos existentes de la librería al álbum (AddPhotosModal).
- * - Permitir quitar una foto del álbum y alternar su favorito.
- * - Confirmar y ejecutar el borrado del álbum.
+ * - Cargar y mostrar un álbum por id de URL (`/albums/:id`) con sus metadatos y fotos
+ *   (en real el servidor solo puebla fotos con `isTrash: false`).
+ * - Agregar fotos/vídeos existentes de la librería al álbum (AddPhotosModal) y abrir el
+ *   selector global "Add to album" (`openAddToAlbum` del Outlet context) desde la barra
+ *   de selección múltiple o desde el lightbox.
+ * - Quitar un medio del álbum (botón X / "Remove from album", sin borrarlo), enviarlo a
+ *   papelera (con toast Undo que lo reinserta en el álbum) y alternar su favorito.
+ * - Selección múltiple con acciones en lote: quitar del álbum (secuencial), añadir a otro
+ *   álbum y mover a papelera (paralelo con `Promise.allSettled` y Undo). No hay favorito
+ *   en lote aquí.
+ * - Confirmar y ejecutar el borrado del álbum (las fotos permanecen en la biblioteca).
  *
  * Modos de origen de datos (ver src/config/media.js):
  * - Dummy/local (USE_DUMMY_DATA = true): los servicios usan stores en memoria.
- * - Real (USE_DUMMY_DATA = false): GET/DELETE/PATCH /api/albums... y /api/media...
+ * - Real (USE_DUMMY_DATA = false): GET/POST/DELETE /api/albums... y PATCH /api/media/:id/...
  */
 
 const AlbumDetailPage = () => {
   // Id del álbum leído de la URL (/albums/:id).
   const { id } = useParams();
   const navigate = useNavigate();
+  // Selector global "Add to album" (álbum existente o nuevo) expuesto por AppLayout vía Outlet context.
   const { openAddToAlbum } = useOutletContext();
 
   // Estado de datos y de UI de la página.
@@ -62,7 +70,8 @@ const AlbumDetailPage = () => {
     return () => clearTimeout(timeout);
   }, [loadAlbum]);
 
-  // Quita una foto del álbum y sincroniza selección/lightbox.
+  // Quita un medio del álbum (sin borrarlo de la biblioteca), lo saca de la selección
+  // y cierra el lightbox únicamente si el medio quitado era el que estaba abierto.
   const handleRemoveFromAlbum = async (photoId) => {
     if (!album) return;
 
@@ -175,7 +184,7 @@ const AlbumDetailPage = () => {
     setIsDeletePopupOpen(true);
   };
 
-  // Confirma el borrado del álbum y vuelve al listado.
+  // Confirma el borrado del álbum (las fotos NO se borran de la biblioteca) y vuelve al listado.
   const handleConfirmDelete = async () => {
     if (!album) return;
     try {
@@ -233,8 +242,11 @@ const AlbumDetailPage = () => {
     }
   };
 
-  // Mueve a la papelera los medios seleccionados del álbum (acción masiva).
-  // Cada llamada toca un documento Media distinto: Promise.allSettled es seguro aquí.
+  // Mueve a la papelera los medios seleccionados del álbum (acción masiva) con opción Undo.
+  // Cada llamada toca un documento Media distinto: Promise.allSettled es seguro aquí
+  // (a diferencia de quitar del álbum, no se pisan `album.photos` entre peticiones).
+  // Al deshacer (`updateMediaTrash(id, true)` en paralelo) reinserta en `album.photos` en su
+  // índice original los restaurados y cierra el toast si al menos uno se restauró.
   const handleBulkTrash = async () => {
     if (!album || bulkLoading || selectedIds.length === 0) return;
 
@@ -255,7 +267,8 @@ const AlbumDetailPage = () => {
             : prev,
         );
         setActivePhoto((prev) => (prev && okIds.has(prev._id) ? null : prev));
-        // Refresca contadores del Sidebar y la galería principal al volver a ella.
+        // Avisa al Sidebar y a cualquier vista montada suscrita a "media-uploaded"
+        // (esta página no escucha ese evento; PhotosPage recargará al montarla al volver).
         window.dispatchEvent(new Event("media-uploaded"));
 
         const entries = [...okIds]
@@ -420,7 +433,9 @@ const AlbumDetailPage = () => {
         </div>
       )}
 
-      {/* Lightbox: se remonta al cambiar de foto para reiniciar su índice interno. */}
+      {/* Lightbox: key={activePhoto?._id ?? "lightbox-closed"} lo remonta al abrir otra foto
+          (o cerrarlo), reiniciando su índice interno. Recibe AMBAS acciones por separado:
+          quitar del álbum y mover a papelera, además de añadir a otro álbum (`openAddToAlbum`). */}
       <PhotoLightbox
         key={activePhoto?._id ?? "lightbox-closed"}
         photos={album.photos || []}
@@ -428,12 +443,13 @@ const AlbumDetailPage = () => {
         onClose={() => setActivePhoto(null)}
         onToggleFavorite={updateFavorite}
         onRemoveFromAlbum={(photoId) => {
-          // Quitar del álbum (no va a papelera).
+          // Quitar del álbum (no va a papelera); handleRemoveFromAlbum ya limpia activePhoto si coincide.
           handleRemoveFromAlbum(photoId);
           setActivePhoto(null);
         }}
         onTrashPhoto={(photoId) => {
-          // Mover a papelera (borrado lógico, sale de biblioteca y del álbum).
+          // Borrado lógico (isTrash=true): se oculta del álbum y de la biblioteca, pero la
+          // referencia sigue en el álbum en servidor y se puede deshacer desde el toast Undo.
           handleTrashMedia(photoId);
           setActivePhoto(null);
         }}

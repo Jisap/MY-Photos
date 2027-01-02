@@ -12,24 +12,29 @@ import { TailSpin } from "react-loader-spinner";
 /**
  * Barra flotante de acciones masivas para la selección de medios.
  *
- * Se muestra solo cuando hay elementos seleccionados (`count > 0`).
+ * Se muestra solo cuando hay elementos seleccionados (`count > 0`; si `count === 0` devuelve null).
  * Es un componente presentacional/controlado: no conoce los ids seleccionados,
  * solo recibe la cantidad y callbacks; el padre define la acción real (p. ej.
- * usando `selectedIds`). Cada acción es opcional: solo se renderiza su botón si
- * se pasa el callback correspondiente (retrocompatible con PhotosPage).
+ * usando `selectedIds` y `Promise.allSettled` o bucle secuencial según la operación).
+ * Cada acción es opcional: solo se renderiza su botón si se pasa el callback
+ * correspondiente. Así cada página muestra solo sus acciones válidas:
+ * - PhotosPage: Favorite, Add to album, Move to trash.
+ * - FavoritesPage: Remove from favorites (`favoriteAction="remove"`), Add to album, Move to trash.
+ * - AlbumDetailPage: Remove from album, Add to album, Move to trash (sin favorito en lote).
  *
  * Props:
  * - count: número de elementos seleccionados.
- * - onClear: limpia la selección.
+ * - onClear: limpia la selección (botón X junto al contador).
  * - onFavorite: opcional; acción de favorito en lote (marcar o quitar según `favoriteAction`).
  * - favoriteLabel: texto del botón de favorito (por defecto "Favorite").
  * - favoriteAction: "add" (icono estrella) | "remove" (icono estrella tachada).
  * - onAddToAlbum: opcional; abre el flujo para agregar la selección a un álbum.
- * - addToAlbumLabel: texto del botón de añadir a álbum.
- * - onRemoveFromAlbum: opcional; quita la selección del álbum actual (sin borrarla).
- * - removeFromAlbumLabel: texto del botón de quitar del álbum.
- * - onTrash: opcional; mueve la selección a la papelera.
- * - loading: deshabilita los botones mientras hay una acción en lote en curso.
+ * - addToAlbumLabel: texto del botón de añadir a álbum (por defecto "Add to album").
+ * - onRemoveFromAlbum: opcional; quita la selección del álbum actual (sin borrarla ni enviarla a papelera).
+ * - removeFromAlbumLabel: texto del botón de quitar del álbum (por defecto "Remove from album").
+ * - onTrash: opcional; mueve la selección a la papelera (etiqueta fija "Move to trash").
+ * - loading: deshabilita todos los botones (acciones y limpiar selección) y sustituye el
+ *   icono del contador por un spinner mientras hay una acción en lote en curso.
  */
 const BulkSelectionBar = ({
   count,

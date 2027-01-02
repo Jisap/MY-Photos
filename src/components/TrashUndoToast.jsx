@@ -12,8 +12,10 @@ import toast from "react-hot-toast";
  * Props:
  * - toastId: id del toast (`t.id` de react-hot-toast) para poder cerrarlo al deshacer.
  * - message: texto principal (p. ej. "Moved to trash.").
- * - onUndo: función async que restaura los medios y devuelve `true` si tuvo éxito
- *   (si devuelve `false`, el toast permanece abierto y reactiva el botón).
+ * - onUndo: función async que restaura los medios y devuelve `true` para cerrar el toast
+ *   (éxito total o parcial en lote; el callback muestra `toast.error` si hubo fallos
+ *   parciales). Si devuelve `false` (ninguno restaurado), el toast permanece abierto y
+ *   reactiva el botón para reintentar.
  */
 const TrashUndoToast = ({ toastId, message, onUndo }) => {
   const [undoing, setUndoing] = useState(false);
@@ -28,7 +30,8 @@ const TrashUndoToast = ({ toastId, message, onUndo }) => {
         return;
       }
     } catch {
-      // El callback `onUndo` ya informa del error con toast.error; solo reactivamos.
+      // `onUndo` ya gestiona y notifica sus errores esperados; por si lanza algo
+      // inesperado, dejamos de mostrar el spinner y permitimos reintentar.
     }
     setUndoing(false);
   };

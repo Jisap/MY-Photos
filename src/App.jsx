@@ -11,6 +11,9 @@ import { Route, Routes, Navigate } from 'react-router-dom'
 const App = () => {
   return (
     <>
+      {/* Estilos globales para toasts estándar (`toast.success`/`toast.error`).
+          Los toasts personalizados con `toast.custom` (p. ej. TrashUndoToast) definen
+          su propia caja interna y anulan fondo/sombra/padding del contenedor externo. */}
       <Toaster
         position="top-right"
         toastOptions={{
@@ -24,7 +27,7 @@ const App = () => {
       <Routes>
         <Route path="/login" element={<AuthPage />} />
 
-        {/* Protected route */}
+        {/* Rutas protegidas: AppLayout espera `loading` de auth y redirige a /login si no hay token */}
         <Route element={<AppLayout />} >
           <Route path="/" element={<PhotosPage />} />
           <Route path="/favorites" element={<FavoritesPage />} />

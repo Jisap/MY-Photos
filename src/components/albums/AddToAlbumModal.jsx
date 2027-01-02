@@ -8,17 +8,31 @@ import { addPhotosToAlbum } from "../../services/mutations";
 /**
  * Modal selector para añadir medios a un álbum existente o crear uno nuevo.
  *
+ * Se monta a nivel global en `AppLayout` y se abre con `openAddToAlbum(ids)` del Outlet
+ * context. Carga los álbumes cada vez que se abre (`isOpen` pasa a true) y, para cada
+ * álbum, compara `album.photos` (admite objetos poblados u ObjectId/strings) con los
+ * `photoIds` normalizados para indicar cuáles faltan:
+ * - Todos ya presentes: badge "In album" y botón deshabilitado (no hace petición).
+ * - Faltan algunos: etiqueta "+N new"; faltan todos: icono "+".
+ * - Durante una adición (`addingAlbumId` con valor), se bloquean los demás envíos
+ *   (botones de álbum con `disabled` y guarda en `handleCreateNew`).
+ *
  * Contrato:
- * - isOpen: controla visibilidad.
- * - photoIds: ids de los medios a añadir (acepta array o string suelto; se normalizan).
- * - onClose: cierra el modal.
- * - onSelectCreateNew(normalizedIds): abre el modal de crear álbum con estos ids
- *   preseleccionados (el padre debe cerrar este modal antes de abrir el otro).
- * - onPhotosAdded(updatedAlbum): opcional; callback tras añadir a un álbum existente.
+ * - isOpen: controla visibilidad (si es false devuelve null).
+ * - photoIds: ids de los medios a añadir (acepta array o string suelto; se normalizan
+ *   a strings únicos no vacíos; `idsKey` evita recargar si el padre pasa otro array con los mismos ids).
+ * - onClose: cierra el modal (también se llama automáticamente tras añadir con éxito).
+ * - onSelectCreateNew(normalizedIds): opcional; al pulsar "Create a new album" recibe los
+ *   ids normalizados. En esta rama el modal NO se cierra por sí mismo: el padre debe cerrarlo
+ *   y abrir CreateAlbumModal con esos ids (AppLayout lo hace en `handleSelectCreateNewFromAdd`).
+ * - onPhotosAdded(updatedAlbum): opcional; tras añadir a un álbum existente se ejecuta en
+ *   este orden: `toast.success` -> `onPhotosAdded?.(res?.album)` -> `onClose()`. Si falla,
+ *   muestra `toast.error` y el modal permanece abierto.
  *
  * Modos de origen de datos (ver src/config/media.js):
- * - Dummy/local (USE_DUMMY_DATA = true): `fetchAlbums` y `addPhotosToAlbum` usan
- *   `dummyAlbumsStore` y `DUMMY_MEDIA` con latencia simulada.
+ * - Dummy/local (USE_DUMMY_DATA = true): `fetchAlbums` lee `dummyAlbumsStore` y
+ *   `addPhotosToAlbum` añade fotos de `DUMMY_MEDIA` al álbum en `dummyAlbumsStore` sin
+ *   duplicar, con latencia simulada.
  * - Real (USE_DUMMY_DATA = false): GET /api/albums y POST /api/albums/:id/photos.
  */
 const AddToAlbumModal = ({

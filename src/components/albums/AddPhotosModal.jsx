@@ -9,23 +9,29 @@ import { USE_DUMMY_DATA } from "../../config/media";
 /**
  * Modal para agregar fotos/vídeos existentes de la librería a un álbum.
  *
- * Contrato (código original del proyecto):
- * - isOpen: controla visibilidad.
+ * Contrato:
+ * - isOpen: controla visibilidad (si es false devuelve null). Carga la librería cada vez
+ *   que se abre (o cambia `existingPhotoIds` estando abierto).
  * - albumId: id del álbum al que se agregan fotos.
- * - existingPhotoIds: ids ya presentes en el álbum (se excluyen de la lista).
- * - onClose: cierra el modal.
- * - onPhotosAdded(updatedAlbum): callback con el álbum actualizado tras agregar.
+ * - existingPhotoIds: ids ya presentes en el álbum (se excluyen de la lista disponible;
+ *   el servidor además fusiona sin duplicar en el array del álbum).
+ * - onClose: cierra el modal. Tras agregar con éxito se invoca automáticamente y también
+ *   se limpia `selectedIds` (si falla, muestra `toast.error` y permanece abierto).
+ * - onPhotosAdded(updatedAlbum): callback invocado con el álbum actualizado (`res.album`)
+ *   justo antes de limpiar selección y cerrar.
  *
  * Modos de origen de datos (ver src/config/media.js):
- * - Dummy/local (USE_DUMMY_DATA = true): `fetchPhotos` y `addPhotosToAlbum` usan
- *   DUMMY_MEDIA y `dummyAlbumsStore` con latencia simulada.
- * - Real (USE_DUMMY_DATA = false): los puntos de integración están en
- *   `src/services/fetch.js` y `src/services/mutations.js`, sin tocar este componente.
+ * - Dummy/local (USE_DUMMY_DATA = true): `fetchPhotos` filtra el array estático `DUMMY_MEDIA`
+ *   y `addPhotosToAlbum` actualiza `dummyAlbumsStore` (buscando fotos en `DUMMY_MEDIA`),
+ *   ambos con latencia simulada.
+ * - Real (USE_DUMMY_DATA = false): GET /api/media (sin filtros) y POST /api/albums/:id/photos
+ *   a través de `src/services/fetch.js` y `src/services/mutations.js`.
  *
  * ⚠ IMPORTANTE (datos dummy actuales):
- * - El álbum de ejemplo (DUMMY_ALBUM_DETAIL) ya contiene TODAS las fotos de DUMMY_MEDIA.
- * - Por eso es NORMAL que este modal muestre "No additional photos available" al abrirlo
- *   por primera vez: no hay medios fuera del álbum para seleccionar.
+ * - `DUMMY_ALBUMS_DATA` contiene un único álbum de ejemplo cuyo `photos` incluye TODAS
+ *   las fotos de DUMMY_MEDIA (11 de 11), clonado en `dummyAlbumsStore`.
+ * - Por eso es NORMAL que este modal muestre "No additional photos available" mientras
+ *   ese álbum siga teniendo todas las fotos: no quedan medios fuera del álbum.
  * - Esto NO significa que el botón/modal esté roto.
  * - Para probar el flujo dummy: quita una foto del álbum y vuelve a abrir "Add Photos".
  */

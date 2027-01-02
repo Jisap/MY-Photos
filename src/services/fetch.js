@@ -5,11 +5,21 @@ import { cloneAlbums, dummyAlbumsStore } from "../data/dummyAlbumsStore";
 import { cloneMedia, dummyMediaStore } from "../data/dummyMediaStore";
 
 /**
- * Servicio de lectura de medios (contrato usado por Photos/Favorites/AddPhotosModal).
+ * Servicio de lectura de medios (usado por PhotosPage, FavoritesPage y AddPhotosModal).
  *
- * - Dummy/local (USE_DUMMY_DATA = true): filtra una copia de DUMMY_MEDIA en memoria.
- * - Real (USE_DUMMY_DATA = false): GET /api/media (soporta filtros q, type, favorite).
- *   Devuelve la misma forma `{ media: [...] }` que consumen los componentes.
+ * @param {Object} [params] - Filtros opcionales:
+ *   - q {string}: texto de búsqueda (backend: regex sobre título/objetos ya escapada en servidor).
+ *   - type {"all"|"image"|"video"}: filtro por tipo ("all" o ausente = sin filtro de tipo).
+ *   - favorite {boolean|"true"}: si es true/"true", solo favoritos.
+ * @returns {Promise<{ media: Array }>} objeto que incluye `media` (los componentes consumen `data.media`).
+ *
+ * - Dummy/local (USE_DUMMY_DATA = true): filtra en memoria el array estático `DUMMY_MEDIA`
+ *   por `favorite` (`isFavorite`), `type` (`mediaType`) y `q` (título u objetos), y devuelve
+ *   solo `{ media }` (sin `counts`). Nota: al leer `DUMMY_MEDIA` directo (no `dummyMediaStore`),
+ *   en dummy no excluye los medios marcados `isTrash` por `updateMediaTrash`.
+ * - Real (USE_DUMMY_DATA = false): GET /api/media con `params` y devuelve `data` completo:
+ *   `{ success, message, counts: { totalMedia, totalImages, totalVideos }, media }`
+ *   (el servidor filtra siempre `isTrash: false`).
  */
 export const fetchPhotos = async (params = {}) => {
   if (USE_DUMMY_DATA) {
@@ -34,16 +44,17 @@ export const fetchPhotos = async (params = {}) => {
   }
 
   const { data } = await api.get("/api/media", { params });
-  return data; // { success, count, media }
+  return data; // { success, message, counts: { totalMedia, totalImages, totalVideos }, media }
 };
 
 /**
  * Obtiene los medios que están en la papelera (contrato usado por TrashPage).
  *
  * - Dummy/local (USE_DUMMY_DATA = true): lee `dummyMediaStore` (base de datos en
- *   memoria) con latencia simulada y devuelve copias de los medios con isTrash.
- * - Real (USE_DUMMY_DATA = false): GET /api/media/trash.
- *   Devuelve la misma forma `{ media: [...] }` que consume TrashPage.
+ *   memoria) con latencia simulada y devuelve copias de los medios con isTrash
+ *   (forma `{ media: [...] }`, sin `counts`).
+ * - Real (USE_DUMMY_DATA = false): GET /api/media/trash. Devuelve `data` completo
+ *   que consume TrashPage (`media` además ordenado por `trashedAt` descendente).
  */
 export const fetchTrash = async () => {
   if (USE_DUMMY_DATA) {
@@ -54,13 +65,14 @@ export const fetchTrash = async () => {
   }
 
   const { data } = await api.get("/api/media/trash");
-  return data; // { success, count, media }
+  return data; // { success, message, counts: { totalTrash, totalImages, totalVideos }, media }
 };
 
 /* -------- Fetch Stats -------- */
 /**
- * Obtiene contadores del usuario (fotos, vídeos, favoritos, bytes, álbumes).
- * - Dummy: devuelve null para que la UI conserve sus valores por defecto.
+ * Obtiene contadores del usuario sobre medios fuera de papelera (fotos, vídeos, favoritos, bytes, álbumes).
+ * - Dummy: devuelve null (en modo dummy `Sidebar` no llama a este servicio: usa `DUMMY_STATS`
+ *   directamente; si un llamador recibiera null debería conservar su estado previo).
  * - Real: GET /api/media/stats. Devuelve `data` directamente con los contadores
  *   en el nivel raíz (sin clave `stats`).
  */

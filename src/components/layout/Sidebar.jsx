@@ -7,6 +7,18 @@ import { USE_DUMMY_DATA } from '../../config/media';
 import { fetchStats } from '../../services/fetch';
 
 
+/**
+ * Menú lateral de navegación y resumen de almacenamiento.
+ *
+ * - Navegación con NavLink a `/`, `/favorites`, `/albums` y `/trash`, más accesos a
+ *   subir archivos y crear álbum (cierran antes el drawer en móvil).
+ * - Contadores: en modo dummy usa `DUMMY_STATS` directamente (no llama a `fetchStats`).
+ *   En modo real carga `fetchStats()` (`GET /api/media/stats`, contadores en la raíz de
+ *   `data`) al montar, cada 15 s (polling) y al recibir el evento global `"media-uploaded"`
+ *   (emitido tras subidas, cambios de papelera o restauraciones).
+ * - La barra de almacenamiento estima el porcentaje sobre una referencia visual de 100 MB
+ *   (con mínimo visual del 3% cuando hay bytes usados y 2% cuando está a 0).
+ */
 const Sidebar = ({
   onCreateAlbumClick,
   onUploadClick,
@@ -16,6 +28,8 @@ const Sidebar = ({
 
   const [stats, setStats] = useState(null);
 
+  // Carga los contadores del Sidebar. En modo dummy asigna DUMMY_STATS directamente;
+  // en real llama a fetchStats() y solo actualiza estado si la respuesta es truthy (`if (data)`).
   const loadStats = useCallback(async () => {
     try {
       if (USE_DUMMY_DATA) {
@@ -54,12 +68,14 @@ const Sidebar = ({
     { to: "/trash", label: "Trash", icon: Trash2Icon },
   ];
 
-  const handleUploadClick = () => { // Cierra el modal del movil y lanza la función de subir archivos
+  // Cierra el menú lateral en móvil y abre el modal global de subida de archivos.
+  const handleUploadClick = () => {
     onCloseMobile?.();
     onUploadClick?.();
   };
 
-  const handleCreateAlbumClick = () => { // Cierra el modal del movil y lanza la funcion de crear album
+  // Cierra el menú lateral en móvil y abre el modal global de crear álbum (sin fotos preseleccionadas).
+  const handleCreateAlbumClick = () => {
     onCloseMobile?.();
     onCreateAlbumClick?.();
   };

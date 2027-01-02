@@ -12,10 +12,19 @@ import { fetchPhotos } from '../services/fetch';
 import { toggleFavorite, updateMediaTrash } from '../services/mutations';
 
 /**
- * Página de favoritos.
+ * Página de favoritos (medios con `isFavorite: true` y fuera de papelera).
  *
- * - Dummy/local (USE_DUMMY_DATA = true): los servicios leen/escriben el store local.
- * - Real (USE_DUMMY_DATA = false): GET /api/media?favorite=true + mutations reales.
+ * - Carga favoritos (`favorite: true`) filtrados además por la búsqueda de Navbar con
+ *   debounce de 350 ms (`appliedQuery`). Se protege con bandera `cancelled` contra
+ *   respuestas tardías y mantiene la grilla montada (atenuada) mientras recarga.
+ * - Al quitar el favorito de un medio (`toggleFavorite` -> `isFavorite: false`) desaparece
+ *   de la grilla; al mandarlo a papelera también, con toast de Undo para restaurarlo.
+ * - Incluye selección múltiple con acciones en lote (quitar de favoritos idempotente,
+ *   añadir a álbum mediante `openAddToAlbum` del Outlet context y papelera con Undo),
+ *   más lightbox con papelera y añadir a álbum.
+ *
+ * - Dummy/local (USE_DUMMY_DATA = true): los servicios leen/escriben los datos/store local.
+ * - Real (USE_DUMMY_DATA = false): GET /api/media?favorite=true (&q=...) + mutations reales.
  */
 const FavoritesPage = () => {
 
@@ -33,7 +42,10 @@ const FavoritesPage = () => {
   const [activePhoto, setActivePhoto] = useState(null); // medio abierto en el lightbox
   const [bulkLoading, setBulkLoading] = useState(false); // acción masiva en curso
 
-  // Carga favoritos (y reacciona a la búsqueda). `cancelled` evita aplicar respuestas tardías.
+  // Carga favoritos al montar y cuando cambia `appliedQuery` (búsqueda ya con debounce y trim).
+  // Filtra localmente por `isFavorite && !isTrash` por seguridad y conserva en `selectedIds`
+  // solo los ids que siguen presentes en los nuevos resultados. `cancelled` evita aplicar
+  // respuestas tardías si cambia la búsqueda o se desmonta antes de resolver.
   useEffect(() => {
     let cancelled = false;
 
@@ -71,9 +83,10 @@ const FavoritesPage = () => {
     );
   };
 
-  // Sincroniza la UI tras quitar un medio: lo elimina de la grilla y de la
-  // selección, y cierra el lightbox (el lightbox navega internamente y puede
-  // quedar desincronizado respecto a activePhoto).
+  // Quita un medio de la grilla y de la selección, y cierra el lightbox SOLO si el medio
+  // quitado era el que estaba abierto (`activePhoto._id === id`).
+  // Nota: si el lightbox sigue abierto mostrando otro medio, su `currentIndex` interno puede
+  // quedar desfasado respecto a `photos` al encogerse la lista (pendiente mejora #4).
   const removeFromView = (id) => {
     setPhotos((prev) => prev.filter((p) => p._id !== id));
     setSelectedIds((prev) => prev.filter((sid) => sid !== id));
@@ -99,7 +112,9 @@ const FavoritesPage = () => {
     }
   };
 
-  // Mueve a papelera y quita de favoritos en la UI, ofreciendo Undo para restaurar.
+  // Mueve a papelera (`updateMediaTrash(id, false)` -> `isTrash: true`, sin cambiar `isFavorite`)
+  // y lo quita de la vista. Ofrece Undo (`updateMediaTrash(id, true)`): al restaurarse sigue
+  // siendo favorito, por eso tiene sentido reinsertarlo directamente en esta grilla.
   const handleTrash = async (id) => {
     const removedIndex = photos.findIndex((p) => p._id === id);
     const removedItem = removedIndex >= 0 ? photos[removedIndex] : null;
@@ -141,8 +156,9 @@ const FavoritesPage = () => {
   };
 
   // Quita de favoritos todos los seleccionados de forma idempotente: solo llama a
-  // toggleFavorite (que AL TERNA) sobre los que siguen siendo favoritos. Son documentos
-  // Media distintos, por lo que Promise.allSettled en paralelo es seguro.
+  // toggleFavorite (que alterna el estado, no lo fija a false) sobre los que siguen
+  // siendo favoritos. Son documentos Media distintos, por lo que Promise.allSettled
+  // en paralelo es seguro. Conserva en la selección únicamente los que fallaron.
   const handleBulkRemoveFavorite = async () => {
     if (bulkLoading || selectedIds.length === 0) return;
 
@@ -271,6 +287,8 @@ const FavoritesPage = () => {
         </div>
       </div>
 
+      {/* Loader grande solo si no hay fotos cargadas; si ya había resultados y recarga
+          por búsqueda, mantiene la grilla atenuada. Estado vacío según haya `appliedQuery` o no. */}
       {loading && photos.length === 0 ? (
         <div className="flex justify-center items-center py-20">
           <TailSpin

@@ -9,11 +9,22 @@ import { useAuth } from '../../context/authContext';
 import { TailSpin } from 'react-loader-spinner';
 
 
+/**
+ * Layout principal protegido de la aplicación.
+ *
+ * - Espera a la verificación inicial de sesión (`loading`) y redirige a `/login` si no hay `token`.
+ * - Monta Navbar, Sidebar, el `<Outlet>` de las rutas hijas y los modales globales
+ *   (subida, crear álbum y selector "Add to Album").
+ * - Comparte con las rutas hijas vía Outlet context:
+ *   `{ searchQuery, clearSearch, onOpenUpload, openCreateAlbum, openAddToAlbum }`.
+ */
 const AppLayout = () => {
 
   const { token, loading } = useAuth();
 
-  // Búsqueda compartida: la controla Navbar y se expone a las rutas hijas vía Outlet context.
+  // Búsqueda compartida: la controla Navbar (input solo visible en `/` y `/favorites`)
+  // y se expone a las rutas hijas vía Outlet context junto a `clearSearch`. El input es
+  // instantáneo; cada página consumidora aplica su propio debounce (350 ms).
   const [searchQuery, setSearchQuery] = useState("");
   // Controla la visibilidad del modal de subida.
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -77,7 +88,9 @@ const AppLayout = () => {
     openCreateAlbum(photoIds);
   };
 
-  // Tras una subida exitosa, emite un evento global para que las vistas recarguen su contenido.
+  // Tras una subida exitosa emite el evento global "media-uploaded": Sidebar refresca sus
+  // contadores y las vistas montadas suscritas (p. ej. PhotosPage) recargan en silencio.
+  // Nota: este mismo nombre de evento también se emite tras papelera/restauraciones.
   const handleUploadSuccess = () => {
     window.dispatchEvent(new CustomEvent("media-uploaded"));
   };
@@ -113,7 +126,8 @@ const AppLayout = () => {
         />
 
         <main className="flex-1 overflow-y-auto min-h-0 p-4 sm:p-6 md:p-8 bg-slate-50/50">
-          {/* Expone estado/acciones a las rutas hijas; se consumen con useOutletContext(). */}
+          {/* Contexto del Outlet: { searchQuery, clearSearch, onOpenUpload, openCreateAlbum,
+              openAddToAlbum }. Lo consumen las rutas hijas con useOutletContext(). */}
           <Outlet
             context={{
               searchQuery,
