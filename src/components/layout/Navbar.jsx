@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import logo from "../../assets/logo.png"
 import { LogOutIcon, MenuIcon, SearchIcon, SparkleIcon, UploadIcon, XIcon } from 'lucide-react'
 import { useAuth } from '../../context/authContext'
@@ -8,7 +8,12 @@ const Navbar = ({ searchQuery, onSearchChange, onUploadClick, onToggleSidebar })
 
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [dropdownOpen, setDropdownOpen] = useState(false);
+
+  // La búsqueda global solo filtra en / (PhotosPage) y /favorites (FavoritesPage).
+  // En otras rutas (/albums, /albums/:id, /trash) ocultamos el input para no confundir.
+  const isSearchRoute = location.pathname === "/" || location.pathname === "/favorites";
 
   const dropdownRef = useRef(null);
 
@@ -45,6 +50,7 @@ const Navbar = ({ searchQuery, onSearchChange, onUploadClick, onToggleSidebar })
       </div>
 
       {/* -------- Center Search Bar -------- */}
+      {isSearchRoute ? (
       <div className="flex-1 max-w-2xl relative">
         <div className="flex items-center bg-slate-100 focus-within:bg-cyan-50 transition-all rounded-full px-3 py-1.5 sm:px-4 sm:py-2 border border-transparent focus-within:border-cyan-500">
           <SearchIcon className="size-4 text-slate-500 shrink-0 mr-2 sm:mr-3" />
@@ -60,7 +66,8 @@ const Navbar = ({ searchQuery, onSearchChange, onUploadClick, onToggleSidebar })
           {searchQuery ? (
             <button
               onClick={() => onSearchChange("")}
-              className="hover:bg-slate-200 rounded-full text-slate-400 hover:text-slate-600 transition p-0.5"
+              title="Clear search"
+              className="hover:bg-slate-200 rounded-full text-slate-400 hover:text-slate-600 transition p-0.5 cursor-pointer"
             >
               <XIcon className="size-3.5 sm:size-4 text-slate-800" />
             </button>
@@ -72,6 +79,9 @@ const Navbar = ({ searchQuery, onSearchChange, onUploadClick, onToggleSidebar })
           )}
         </div>
       </div>
+      ) : (
+        <div className="flex-1" />
+      )}
 
       {/* -------- Right Side - Upload & Profile -------- */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">

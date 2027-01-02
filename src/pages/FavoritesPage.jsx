@@ -1,10 +1,13 @@
 ﻿import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom';
+import { SearchXIcon } from 'lucide-react';
 import { TailSpin } from 'react-loader-spinner';
 import toast from 'react-hot-toast';
 import PhotoGrid from '../components/photos/PhotoGrid';
 import PhotoLightbox from '../components/photos/PhotoLightbox';
 import BulkSelectionBar from '../components/photos/BulkSelectionBar';
+import { useDebounce } from '../hooks/useDebounce';
+import { showTrashUndoToast } from '../utils/trashToast';
 import { fetchPhotos } from '../services/fetch';
 import { toggleFavorite, updateMediaTrash } from '../services/mutations';
 
@@ -17,7 +20,11 @@ import { toggleFavorite, updateMediaTrash } from '../services/mutations';
 const FavoritesPage = () => {
 
   // searchQuery lo controla la Navbar y se comparte vía Outlet context (AppLayout).
-  const { searchQuery, openAddToAlbum } = useOutletContext();
+  const { searchQuery, clearSearch, openAddToAlbum } = useOutletContext();
+
+  // Debounce de búsqueda (350 ms): evita lanzar GET /api/media?favorite=true por tecla.
+  const debouncedSearch = useDebounce(searchQuery, 350);
+  const appliedQuery = debouncedSearch.trim();
 
   // Estado de datos y de UI de la página.
   const [photos, setPhotos] = useState([]); // favoritos visibles en la grilla
@@ -34,7 +41,7 @@ const FavoritesPage = () => {
       setLoading(true);
       try {
         const params = { favorite: true };
-        if (searchQuery) params.q = searchQuery;
+        if (appliedQuery) params.q = appliedQuery;
         const data = await fetchPhotos(params);
         if (cancelled) return;
         const items = (data?.media || []).filter((p) => p.isFavorite && !p.isTrash);
@@ -55,7 +62,7 @@ const FavoritesPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [searchQuery])
+  }, [appliedQuery])
 
   // Alterna la selección múltiple de una foto por id.
   const toggleSelect = (id) => {
@@ -92,13 +99,41 @@ const FavoritesPage = () => {
     }
   };
 
-  // Mueve a papelera y quita de favoritos en la UI.
+  // Mueve a papelera y quita de favoritos en la UI, ofreciendo Undo para restaurar.
   const handleTrash = async (id) => {
+    const removedIndex = photos.findIndex((p) => p._id === id);
+    const removedItem = removedIndex >= 0 ? photos[removedIndex] : null;
+
     try {
-      await updateMediaTrash(id, false);
+      const res = await updateMediaTrash(id, false);
       removeFromView(id);
-      toast.success("Moved to trash.");
       window.dispatchEvent(new Event("media-uploaded"));
+
+      if (removedItem) {
+        showTrashUndoToast({
+          message: res?.message || "Moved to trash.",
+          onUndo: async () => {
+            try {
+              await updateMediaTrash(id, true);
+              const restored = { ...removedItem, isTrash: false, trashedAt: null };
+              setPhotos((prev) => {
+                if (prev.some((p) => p._id === id)) return prev;
+                const next = [...prev];
+                next.splice(Math.min(Math.max(removedIndex, 0), next.length), 0, restored);
+                return next;
+              });
+              window.dispatchEvent(new Event("media-uploaded"));
+              return true;
+            } catch (error) {
+              console.error(error);
+              toast.error(error?.response?.data?.message || "Unable to restore item.");
+              return false;
+            }
+          },
+        });
+      } else {
+        toast.success(res?.message || "Moved to trash.");
+      }
     } catch (error) {
       console.error(error);
       toast.error(error?.response?.data?.message || "Unable to move to trash.");
@@ -148,11 +183,13 @@ const FavoritesPage = () => {
     }
   };
 
-  // Mueve a la papelera todos los medios seleccionados (acción masiva).
+  // Mueve a la papelera todos los medios seleccionados (acción masiva) con opción Undo.
   const handleBulkTrash = async () => {
     if (bulkLoading || selectedIds.length === 0) return;
 
     const ids = [...selectedIds];
+    const originalById = new Map(photos.map((p, index) => [p._id, { item: p, index }]));
+
     setBulkLoading(true);
     try {
       const results = await Promise.allSettled(ids.map((id) => updateMediaTrash(id, false)));
@@ -161,8 +198,50 @@ const FavoritesPage = () => {
       if (okIds.size > 0) {
         setPhotos((prev) => prev.filter((p) => !okIds.has(p._id)));
         setActivePhoto((prev) => (prev && okIds.has(prev._id) ? null : prev));
-        toast.success(`Moved ${okIds.size} item(s) to trash.`);
         window.dispatchEvent(new Event("media-uploaded"));
+
+        const entries = [...okIds]
+          .map((id) => originalById.get(id))
+          .filter(Boolean)
+          .sort((a, b) => a.index - b.index);
+
+        showTrashUndoToast({
+          message: `Moved ${okIds.size} item(s) to trash.`,
+          onUndo: async () => {
+            const restoreIds = [...okIds];
+            const undoResults = await Promise.allSettled(
+              restoreIds.map((itemId) => updateMediaTrash(itemId, true)),
+            );
+            const restoredIds = new Set(
+              restoreIds.filter((_, i) => undoResults[i].status === "fulfilled"),
+            );
+
+            if (restoredIds.size > 0) {
+              setPhotos((prev) => {
+                const next = [...prev];
+                for (const { item, index } of entries) {
+                  if (!restoredIds.has(item._id) || next.some((p) => p._id === item._id)) continue;
+                  next.splice(Math.min(Math.max(index, 0), next.length), 0, {
+                    ...item,
+                    isTrash: false,
+                    trashedAt: null,
+                  });
+                }
+                return next;
+              });
+              window.dispatchEvent(new Event("media-uploaded"));
+            }
+
+            if (restoredIds.size === 0) {
+              toast.error("Unable to restore items.");
+              return false;
+            }
+            if (restoredIds.size < restoreIds.length) {
+              toast.error("Some items could not be restored.");
+            }
+            return true;
+          },
+        });
       }
       if (okIds.size !== ids.length) {
         toast.error("Some items could not be moved to trash.");
@@ -192,7 +271,7 @@ const FavoritesPage = () => {
         </div>
       </div>
 
-      {loading ? (
+      {loading && photos.length === 0 ? (
         <div className="flex justify-center items-center py-20">
           <TailSpin
             height={40}
@@ -203,25 +282,50 @@ const FavoritesPage = () => {
         </div>
       ) : photos.length === 0 ? (
         <div className="text-center py-20 px-4 xl:mt-40 bg-white rounded-3xl border border-slate-200/80 max-w-lg mx-auto">
-          <h3 className="text-lg font-medium text-slate-800">
-            No favorites yet
-          </h3>
-
-          <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
-            Click the star icon on any photo or video in your collection to add
-            it to your favorites.
-          </p>
+          {appliedQuery ? (
+            <>
+              <SearchXIcon className="size-10 text-slate-300 mx-auto mb-3" />
+              <h3 className="text-lg font-medium text-slate-800">
+                No matching favorites
+              </h3>
+              <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
+                None of your favorites match &lsquo;{appliedQuery}&rsquo;. Try another keyword or clear your search.
+              </p>
+              <button
+                onClick={() => clearSearch?.()}
+                className="mt-6 inline-flex items-center gap-2 px-6 py-2.5 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-medium rounded-full transition cursor-pointer"
+              >
+                <span>Clear search</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <h3 className="text-lg font-medium text-slate-800">
+                No favorites yet
+              </h3>
+              <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
+                Click the star icon on any photo or video in your collection to add
+                it to your favorites.
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <>
-          <PhotoGrid
-            photos={photos}
-            selectedIds={selectedIds}
-            onToggleSelect={toggleSelect}
-            onSelectPhoto={(photo) => setActivePhoto(photo)}
-            onToggleFavorite={updateFavorite}
-            onTrashPhoto={handleTrash}
-          />
+          <div
+            className={`transition-opacity duration-200 ${
+              loading ? "opacity-60 pointer-events-none" : "opacity-100"
+            }`}
+          >
+            <PhotoGrid
+              photos={photos}
+              selectedIds={selectedIds}
+              onToggleSelect={toggleSelect}
+              onSelectPhoto={(photo) => setActivePhoto(photo)}
+              onToggleFavorite={updateFavorite}
+              onTrashPhoto={handleTrash}
+            />
+          </div>
 
           {/* La key remonta el lightbox al abrir/cerrar o cambiar de foto para
               reiniciar su índice interno (se calcula solo al montar). */}

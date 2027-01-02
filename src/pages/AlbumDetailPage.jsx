@@ -8,6 +8,7 @@ import PhotoLightbox from "../components/photos/PhotoLightbox";
 import BulkSelectionBar from "../components/photos/BulkSelectionBar";
 import ConfirmPopup from "../components/ConfirmPopup";
 import AddPhotosModal from "../components/albums/AddPhotosModal";
+import { showTrashUndoToast } from "../utils/trashToast";
 import { fetchAlbum } from "../services/fetch";
 import { deleteAlbum, removePhotoFromAlbum, toggleFavorite, updateMediaTrash } from "../services/mutations";
 
@@ -84,11 +85,16 @@ const AlbumDetailPage = () => {
     }
   };
 
-  // Envía un medio a la papelera y lo quita del estado local del álbum.
+  // Envía un medio a la papelera y lo quita del estado local del álbum (con Undo).
   // Nota: el servidor oculta los isTrash al poblar `photos` en peticiones futuras, pero
-  // no hace `$pull` en el documento del álbum; por eso filtramos también en memoria.
+  // no hace `$pull` en el documento del álbum; por eso al restaurar (`isTrash: false`)
+  // reaparece en el álbum tanto en memoria como al recargar desde el servidor.
   const handleTrashMedia = async (photoId) => {
     if (!album) return;
+
+    const currentPhotos = album.photos || [];
+    const removedIndex = currentPhotos.findIndex((p) => p._id === photoId);
+    const removedItem = removedIndex >= 0 ? currentPhotos[removedIndex] : null;
 
     try {
       const res = await updateMediaTrash(photoId, false);
@@ -99,9 +105,36 @@ const AlbumDetailPage = () => {
       );
       setSelectedIds((prev) => prev.filter((i) => i !== photoId));
       setActivePhoto((prev) => (prev && prev._id === photoId ? null : prev));
-      toast.success(res?.message || "Moved to trash.");
       // Avisa al Sidebar (y vistas suscritas) para refrescar contadores/estadísticas.
       window.dispatchEvent(new Event("media-uploaded"));
+
+      if (removedItem) {
+        showTrashUndoToast({
+          message: res?.message || "Moved to trash.",
+          onUndo: async () => {
+            try {
+              await updateMediaTrash(photoId, true);
+              const restored = { ...removedItem, isTrash: false, trashedAt: null };
+              setAlbum((prev) => {
+                if (!prev) return prev;
+                const list = prev.photos || [];
+                if (list.some((p) => p._id === photoId)) return prev;
+                const next = [...list];
+                next.splice(Math.min(Math.max(removedIndex, 0), next.length), 0, restored);
+                return { ...prev, photos: next };
+              });
+              window.dispatchEvent(new Event("media-uploaded"));
+              return true;
+            } catch (error) {
+              console.error(error);
+              toast.error(error?.response?.data?.message || "Unable to restore item.");
+              return false;
+            }
+          },
+        });
+      } else {
+        toast.success(res?.message || "Moved to trash.");
+      }
     } catch (error) {
       console.error(error);
       toast.error(error?.response?.data?.message || "Unable to move to trash.");
@@ -206,6 +239,10 @@ const AlbumDetailPage = () => {
     if (!album || bulkLoading || selectedIds.length === 0) return;
 
     const ids = [...selectedIds];
+    const originalById = new Map(
+      (album.photos || []).map((p, index) => [p._id, { item: p, index }]),
+    );
+
     setBulkLoading(true);
     try {
       const results = await Promise.allSettled(ids.map((photoId) => updateMediaTrash(photoId, false)));
@@ -218,9 +255,52 @@ const AlbumDetailPage = () => {
             : prev,
         );
         setActivePhoto((prev) => (prev && okIds.has(prev._id) ? null : prev));
-        toast.success(`Moved ${okIds.size} item(s) to trash.`);
         // Refresca contadores del Sidebar y la galería principal al volver a ella.
         window.dispatchEvent(new Event("media-uploaded"));
+
+        const entries = [...okIds]
+          .map((photoId) => originalById.get(photoId))
+          .filter(Boolean)
+          .sort((a, b) => a.index - b.index);
+
+        showTrashUndoToast({
+          message: `Moved ${okIds.size} item(s) to trash.`,
+          onUndo: async () => {
+            const restoreIds = [...okIds];
+            const undoResults = await Promise.allSettled(
+              restoreIds.map((itemId) => updateMediaTrash(itemId, true)),
+            );
+            const restoredIds = new Set(
+              restoreIds.filter((_, i) => undoResults[i].status === "fulfilled"),
+            );
+
+            if (restoredIds.size > 0) {
+              setAlbum((prev) => {
+                if (!prev) return prev;
+                const next = [...(prev.photos || [])];
+                for (const { item, index } of entries) {
+                  if (!restoredIds.has(item._id) || next.some((p) => p._id === item._id)) continue;
+                  next.splice(Math.min(Math.max(index, 0), next.length), 0, {
+                    ...item,
+                    isTrash: false,
+                    trashedAt: null,
+                  });
+                }
+                return { ...prev, photos: next };
+              });
+              window.dispatchEvent(new Event("media-uploaded"));
+            }
+
+            if (restoredIds.size === 0) {
+              toast.error("Unable to restore items.");
+              return false;
+            }
+            if (restoredIds.size < restoreIds.length) {
+              toast.error("Some items could not be restored.");
+            }
+            return true;
+          },
+        });
       }
       if (okIds.size !== ids.length) {
         toast.error("Some items could not be moved to trash.");

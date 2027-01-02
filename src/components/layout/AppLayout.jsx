@@ -117,6 +117,7 @@ const AppLayout = () => {
           <Outlet
             context={{
               searchQuery,
+              clearSearch: () => setSearchQuery(""),
               onOpenUpload: () => setIsUploadOpen(true),
               openCreateAlbum,
               openAddToAlbum,

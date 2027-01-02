@@ -19,7 +19,8 @@ export const fetchPhotos = async (params = {}) => {
       media = media.filter((m) => m.isFavorite);
     }
     if (params.type && params.type !== "all") {
-      media = media.filter((m) => m.type === params.type);
+      // DUMMY_MEDIA usa `mediaType` ("image" | "video"), igual que el backend real.
+      media = media.filter((m) => (m.mediaType || m.type) === params.type);
     }
     if (params.q) {
       const q = String(params.q).toLowerCase();
