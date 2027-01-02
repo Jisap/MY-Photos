@@ -22,7 +22,7 @@ import { toggleFavorite, updateMediaTrash } from "../services/mutations";
  */
 const PhotosPage = () => {
   // Contexto expuesto por AppLayout (Outlet): búsqueda y acciones compartidas.
-  const { searchQuery, onOpenUpload, openCreateAlbum } = useOutletContext();
+  const { searchQuery, onOpenUpload, openAddToAlbum } = useOutletContext();
 
   // Estado de datos y de UI de la página.
   const [photos, setPhotos] = useState([]); // lista de fotos/vídeos a mostrar
@@ -284,6 +284,7 @@ const PhotosPage = () => {
             onToggleSelect={toggleSelect}
             onToggleFavorite={updateFavorite}
             onSelectPhoto={(photo) => setActivePhoto(photo)}
+            onTrashPhoto={handleTrash}
           />
         </>
       )}
@@ -297,7 +298,7 @@ const PhotosPage = () => {
         onToggleFavorite={updateFavorite}
         onTrashPhoto={handleTrash}
         onAddToAlbum={(photo) => {
-          openCreateAlbum?.(photo._id);
+          openAddToAlbum?.(photo._id);
         }}
       />
 
@@ -305,7 +306,7 @@ const PhotosPage = () => {
         count={selectedIds.length}
         onClear={() => setSelectedIds([])}
         onFavorite={handleBulkFavorite}
-        onAddToAlbum={() => openCreateAlbum?.(selectedIds)}
+        onAddToAlbum={() => openAddToAlbum?.(selectedIds)}
         onTrash={handleBulkTrash}
       />
     </div>

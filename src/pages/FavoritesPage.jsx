@@ -149,6 +149,7 @@ const FavoritesPage = () => {
             onToggleSelect={toggleSelect}
             onSelectPhoto={(photo) => setActivePhoto(photo)}
             onToggleFavorite={updateFavorite}
+            onTrashPhoto={handleTrash}
           />
 
           {/* La key remonta el lightbox al abrir/cerrar o cambiar de foto para

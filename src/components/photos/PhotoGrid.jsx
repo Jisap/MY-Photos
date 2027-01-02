@@ -12,6 +12,7 @@ import PhotoCard from "./PhotoCard";
  * - onToggleFavorite(id): alterna favorito de un medio.
  * - onSelectPhoto(photo): abre un medio (p. ej. en lightbox).
  * - onRemoveFromAlbum(id): opcional; quita el medio del álbum actual.
+ * - onTrashPhoto(id): opcional; envía el medio a la papelera.
  */
 const PhotoGrid = ({
   photos = [],
@@ -20,6 +21,7 @@ const PhotoGrid = ({
   onToggleFavorite,
   onSelectPhoto,
   onRemoveFromAlbum,
+  onTrashPhoto,
 }) => {
   /*
     grouped: agrupa `photos` por día para renderizar secciones separadas por fecha.
@@ -151,6 +153,11 @@ const PhotoGrid = ({
                   onRemoveFromAlbum={
                     onRemoveFromAlbum
                       ? () => onRemoveFromAlbum(photo._id) // Opcional: permite quitar la foto del álbum
+                      : undefined
+                  }
+                  onTrashPhoto={
+                    onTrashPhoto
+                      ? () => onTrashPhoto(photo._id) // Opcional: envía la foto a la papelera
                       : undefined
                   }
                 />

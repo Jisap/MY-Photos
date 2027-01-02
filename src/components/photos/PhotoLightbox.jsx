@@ -8,6 +8,7 @@ import {
   Download,
   Trash2,
   FolderPlus,
+  FolderMinus,
   Calendar,
   HardDrive,
   Maximize2,
@@ -34,7 +35,9 @@ import { isImageKitEnabled, IMAGEKIT_URL_ENDPOINT } from "../../config/media";
  * - currentPhoto: medio actualmente abierto; si es null, no se renderiza.
  * - onClose: cierra el lightbox.
  * - onToggleFavorite(id): alterna favorito del medio activo.
- * - onTrashPhoto(id): mueve el medio activo a la papelera.
+ * - onTrashPhoto(id): opcional; mueve el medio activo a la papelera (si no se pasa, no se muestra el botón).
+ * - onRemoveFromAlbum(id): opcional; quita el medio del álbum actual sin moverlo a papelera
+ *   (usado en AlbumDetailPage; muestra icono y tooltip propios).
  * - onAddToAlbum(photo): opcional; abre el flujo para agregar el medio a un álbum.
  */
 const PhotoLightbox = ({
@@ -43,6 +46,7 @@ const PhotoLightbox = ({
   onClose,
   onToggleFavorite,
   onTrashPhoto,
+  onRemoveFromAlbum,
   onAddToAlbum,
 }) => {
   const [showInfo, setShowInfo] = useState(false); // muestra/oculta el panel de detalles
@@ -185,13 +189,25 @@ const PhotoLightbox = ({
             <InfoIcon className="size-5" />
           </button>
 
-          <button
-            onClick={() => onTrashPhoto(activePhoto._id)}
-            className="p-2.5 hover:bg-white/20 rounded-full transition cursor-pointer text-white"
-            title="Move to trash"
-          >
-            <Trash2 className="size-5" />
-          </button>
+          {onRemoveFromAlbum && (
+            <button
+              onClick={() => onRemoveFromAlbum(activePhoto._id)}
+              className="p-2.5 hover:bg-white/20 rounded-full transition cursor-pointer text-white"
+              title="Remove from album"
+            >
+              <FolderMinus className="size-5" />
+            </button>
+          )}
+
+          {onTrashPhoto && (
+            <button
+              onClick={() => onTrashPhoto(activePhoto._id)}
+              className="p-2.5 hover:bg-white/20 rounded-full transition cursor-pointer text-white"
+              title="Move to trash"
+            >
+              <Trash2 className="size-5" />
+            </button>
+          )}
         </div>
       </div>
 

@@ -199,12 +199,8 @@ const AuthPage = () => {
                 <span className="text-slate-600">Remember me</span>
               </label>
 
-              <button
-                type="button"
-                className="text-slate-700 hover:text-slate-950 hover:underline transition cursor-pointer"
-              >
-                Forgot Password
-              </button>
+              {/* "Forgot Password" oculto temporalmente: el servidor aún no expone
+                  endpoint de recuperación/reset de contraseña. Reactivar cuando exista. */}
             </div>
 
             <button type="submit" disabled={loading} className="auth-btn-primary">

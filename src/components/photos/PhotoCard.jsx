@@ -1,4 +1,4 @@
-import { CheckIcon, PlayIcon, StarIcon, XIcon } from "lucide-react";
+import { CheckIcon, PlayIcon, StarIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { TailSpin } from "react-loader-spinner";
 import MediaImage from "./MediaImage";
@@ -18,6 +18,7 @@ import MediaImage from "./MediaImage";
  * - onToggleFavorite: alterna el estado de favorito.
  * - onClick: abre el medio (p. ej. lightbox) al hacer click en la tarjeta.
  * - onRemoveFromAlbum: opcional; si se pasa, muestra el botón para quitar del álbum.
+ * - onTrashPhoto: opcional; si se pasa, muestra el botón (siempre visible) para mover a papelera.
  */
 const PhotoCard = ({
   photo,
@@ -26,6 +27,7 @@ const PhotoCard = ({
   onToggleFavorite,
   onClick,
   onRemoveFromAlbum,
+  onTrashPhoto,
 }) => {
   // Controla el placeholder de carga hasta que la miniatura termina de cargar.
   const [imgLoaded, setImgLoaded] = useState(false);
@@ -96,19 +98,33 @@ const PhotoCard = ({
           <CheckIcon className={`size-3.5 ${isSelected ? "stroke-3" : ""}`} />
         </button>
 
-        {/* Acciones rápidas (esquina superior derecha): quitar de álbum / favorito */}
+        {/* Acciones rápidas (esquina superior derecha): quitar de álbum / papelera / favorito */}
         <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10">
-          {/* Quitar del álbum (solo se muestra si el padre provee la acción) */}
+          {/* Quitar del álbum (solo se muestra si el padre provee la acción; siempre visible para distinguirlo de borrar) */}
           {onRemoveFromAlbum && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
                 onRemoveFromAlbum(e);
               }}
-              className="p-1.5 rounded-full! transition-all cursor-pointer bg-white/80 backdrop-blur-xs text-slate-600 hover:text-red-600! hover:bg-white opacity-0 group-hover:opacity-100"
+              className="p-1.5 rounded-full! transition-all cursor-pointer bg-white/85 backdrop-blur-xs text-slate-600 hover:text-red-600! hover:bg-white shadow-xs"
               title="Remove from album"
             >
               <XIcon className="size-3.5" />
+            </button>
+          )}
+
+          {/* Mover a papelera (borrado lógico; siempre visible para que el borrado esté claro en cualquier dispositivo) */}
+          {onTrashPhoto && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onTrashPhoto(e);
+              }}
+              className="p-1.5 rounded-full! transition-all cursor-pointer bg-white/85 backdrop-blur-xs text-slate-600 hover:text-red-600 hover:bg-white shadow-xs"
+              title="Move to trash"
+            >
+              <Trash2Icon className="size-3.5" />
             </button>
           )}
 

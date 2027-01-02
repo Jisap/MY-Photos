@@ -8,7 +8,7 @@ import PhotoLightbox from "../components/photos/PhotoLightbox";
 import ConfirmPopup from "../components/ConfirmPopup";
 import AddPhotosModal from "../components/albums/AddPhotosModal";
 import { fetchAlbum } from "../services/fetch";
-import { deleteAlbum, removePhotoFromAlbum, toggleFavorite } from "../services/mutations";
+import { deleteAlbum, removePhotoFromAlbum, toggleFavorite, updateMediaTrash } from "../services/mutations";
 
 /**
  * Página de detalle de un álbum.
@@ -78,6 +78,30 @@ const AlbumDetailPage = () => {
     } catch (error) {
       console.error(error);
       toast.error(error?.response?.data?.message || "Unable to remove photo.");
+    }
+  };
+
+  // Envía un medio a la papelera y lo quita del estado local del álbum.
+  // Nota: el servidor oculta los isTrash al poblar `photos` en peticiones futuras, pero
+  // no hace `$pull` en el documento del álbum; por eso filtramos también en memoria.
+  const handleTrashMedia = async (photoId) => {
+    if (!album) return;
+
+    try {
+      const res = await updateMediaTrash(photoId, false);
+      setAlbum((prev) =>
+        prev
+          ? { ...prev, photos: (prev.photos || []).filter((p) => p._id !== photoId) }
+          : prev,
+      );
+      setSelectedIds((prev) => prev.filter((i) => i !== photoId));
+      setActivePhoto((prev) => (prev && prev._id === photoId ? null : prev));
+      toast.success(res?.message || "Moved to trash.");
+      // Avisa al Sidebar (y vistas suscritas) para refrescar contadores/estadísticas.
+      window.dispatchEvent(new Event("media-uploaded"));
+    } catch (error) {
+      console.error(error);
+      toast.error(error?.response?.data?.message || "Unable to move to trash.");
     }
   };
 
@@ -221,6 +245,7 @@ const AlbumDetailPage = () => {
           onToggleFavorite={updateFavorite}
           onSelectPhoto={(photo) => setActivePhoto(photo)}
           onRemoveFromAlbum={handleRemoveFromAlbum}
+          onTrashPhoto={handleTrashMedia}
         />
       ) : (
         <div className="text-center py-20 px-4 bg-white rounded-3xl border border-slate-200 max-w-lg mx-auto">
@@ -246,7 +271,16 @@ const AlbumDetailPage = () => {
         currentPhoto={activePhoto}
         onClose={() => setActivePhoto(null)}
         onToggleFavorite={updateFavorite}
-        onTrashPhoto={(photoId) => handleRemoveFromAlbum(photoId)}
+        onRemoveFromAlbum={(photoId) => {
+          // Quitar del álbum (no va a papelera).
+          handleRemoveFromAlbum(photoId);
+          setActivePhoto(null);
+        }}
+        onTrashPhoto={(photoId) => {
+          // Mover a papelera (borrado lógico, sale de biblioteca y del álbum).
+          handleTrashMedia(photoId);
+          setActivePhoto(null);
+        }}
       />
 
       {/* Add Photos Modal: el modal gestiona la carga/selección y devuelve el
