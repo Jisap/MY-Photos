@@ -26,10 +26,10 @@ const AlbumsPage = () => {
   const { openCreateAlbum } = useOutletContext() || {};
 
   // Estado de datos y de UI de la página.
-  const [albums, setAlbums] = useState([]); // lista de álbumes a renderizar
-  const [loading, setLoading] = useState(true); // controla el indicador de carga
+  const [albums, setAlbums] = useState([]);                 // lista de álbumes a renderizar
+  const [loading, setLoading] = useState(true);             // controla el indicador de carga
   const [albumToDelete, setAlbumToDelete] = useState(null); // álbum objetivo para confirmar borrado
-  const [deleting, setDeleting] = useState(false); // evita acciones duplicadas mientras se elimina
+  const [deleting, setDeleting] = useState(false);          // evita acciones duplicadas mientras se elimina
 
   // Hook de navegación de React Router para ir al detalle del álbum.
   const navigate = useNavigate();

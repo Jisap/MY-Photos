@@ -40,12 +40,12 @@ const PhotosPage = () => {
   const isTypingSearch = searchQuery.trim() !== appliedQuery;
 
   // Estado de datos y de UI de la página.
-  const [photos, setPhotos] = useState([]); // lista de fotos/vídeos a mostrar
-  const [loading, setLoading] = useState(true); // controla el estado de carga
-  const [selectedIds, setSelectedIds] = useState([]); // ids marcados para selección múltiple
-  const [filterType, setFilterType] = useState("all"); // filtro activo: "all" | "image" | "video"
-  const [activePhoto, setActivePhoto] = useState(null); // elemento abierto en el lightbox
-  const [bulkLoading, setBulkLoading] = useState(false); // acción masiva en curso
+  const [photos, setPhotos] = useState([]);               // lista de fotos/vídeos a mostrar
+  const [loading, setLoading] = useState(true);           // controla el estado de carga
+  const [selectedIds, setSelectedIds] = useState([]);     // ids marcados para selección múltiple
+  const [filterType, setFilterType] = useState("all");    // filtro activo: "all" | "image" | "video"
+  const [activePhoto, setActivePhoto] = useState(null);   // elemento abierto en el lightbox
+  const [bulkLoading, setBulkLoading] = useState(false);  // acción masiva en curso
 
   // Carga/recarga de medios. `silent` evita parpadear el loader en refrescos automáticos.
   const loadPhotos = useCallback(
@@ -453,9 +453,8 @@ const PhotosPage = () => {
         /* Mientras se refresca por búsqueda/filtro mantenemos la grilla montada
            atenuada para evitar saltos de scroll y parpadeos de spinner. */
         <div
-          className={`transition-opacity duration-200 ${
-            loading ? "opacity-60 pointer-events-none" : "opacity-100"
-          }`}
+          className={`transition-opacity duration-200 ${loading ? "opacity-60 pointer-events-none" : "opacity-100"
+            }`}
         >
           <PhotoGrid
             photos={photos}

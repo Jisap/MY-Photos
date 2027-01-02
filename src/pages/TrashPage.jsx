@@ -29,11 +29,11 @@ import {
  */
 const TrashPage = () => {
   // Estado de datos y de UI de la página.
-  const [photos, setPhotos] = useState([]); // medios en papelera a renderizar
-  const [loading, setLoading] = useState(true); // controla el indicador de carga
-  const [confirmAction, setConfirmAction] = useState(null); // acción pendiente de confirmar: { type: "empty" } | { type: "delete", id }
+  const [photos, setPhotos] = useState([]);                    // medios en papelera a renderizar
+  const [loading, setLoading] = useState(true);                // controla el indicador de carga
+  const [confirmAction, setConfirmAction] = useState(null);    // acción pendiente de confirmar: { type: "empty" } | { type: "delete", id }
   const [confirmLoading, setConfirmLoading] = useState(false); // evita acciones duplicadas mientras se confirma
-  const [restoringIds, setRestoringIds] = useState([]); // ids que se están restaurando en este momento
+  const [restoringIds, setRestoringIds] = useState([]);        // ids que se están restaurando en este momento
 
   // Carga de la papelera según el modo de datos (dummy/API vía fetchTrash).
   // `cancelled` evita aplicar estado si el componente se desmonta antes de resolver.
@@ -125,9 +125,9 @@ const TrashPage = () => {
       console.error(error);
       toast.error(
         error?.response?.data?.message ||
-          (type === "empty"
-            ? "Unable to empty trash."
-            : "Unable to permanently delete this item."),
+        (type === "empty"
+          ? "Unable to empty trash."
+          : "Unable to permanently delete this item."),
       );
     } finally {
       setConfirmLoading(false);
