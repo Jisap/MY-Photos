@@ -23,7 +23,8 @@ const Sidebar = ({
         return;
       }
       const data = await fetchStats();
-      if (data?.stats) setStats(data.stats);
+      // GET /api/media/stats devuelve los contadores en la raíz de data (sin clave `stats`).
+      if (data) setStats(data);
     } catch (error) {
       // Los contadores no son críticos para la navegación; se ignora el fallo.
       console.error(error);

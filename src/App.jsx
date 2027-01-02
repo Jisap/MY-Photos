@@ -1,4 +1,3 @@
-import React from 'react'
 import { Toaster } from 'react-hot-toast'
 import AuthPage from './pages/AuthPage'
 import AppLayout from './components/layout/AppLayout'

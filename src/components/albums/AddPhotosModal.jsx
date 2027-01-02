@@ -3,6 +3,7 @@ import { fetchPhotos } from "../../services/fetch";
 import { addPhotosToAlbum } from "../../services/mutations";
 import { CheckIcon, ImageIcon, PlayIcon, XIcon } from "lucide-react";
 import { TailSpin } from "react-loader-spinner";
+import toast from "react-hot-toast";
 import { USE_DUMMY_DATA } from "../../config/media";
 
 /**
@@ -86,11 +87,13 @@ const AddPhotosModal = ({
     setSubmitting(true);
     try {
       const res = await addPhotosToAlbum(albumId, selectedIds);
+      toast.success(res?.message || "Photos added.");
       onPhotosAdded(res.album);
       setSelectedIds([]);
       onClose();
     } catch (error) {
       console.error(error);
+      toast.error(error?.response?.data?.message || "Unable to add photos.");
     } finally {
       setSubmitting(false);
     }

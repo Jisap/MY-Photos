@@ -60,7 +60,8 @@ export const fetchTrash = async () => {
 /**
  * Obtiene contadores del usuario (fotos, vídeos, favoritos, bytes, álbumes).
  * - Dummy: devuelve null para que la UI conserve sus valores por defecto.
- * - Real: GET /api/media/stats.
+ * - Real: GET /api/media/stats. Devuelve `data` directamente con los contadores
+ *   en el nivel raíz (sin clave `stats`).
  */
 export const fetchStats = async () => {
   if (USE_DUMMY_DATA) {
@@ -68,7 +69,7 @@ export const fetchStats = async () => {
   }
 
   const { data } = await api.get("/api/media/stats");
-  return data; // { success, stats: { mediaCount, imageCount, ... } }
+  return data; // { success, message, mediaCount, imageCount, videoCount, favoriteCount, totalBytes, albumCount }
 };
 
 /* -------- Albums -------- */
