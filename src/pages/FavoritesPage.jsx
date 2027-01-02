@@ -4,6 +4,7 @@ import { TailSpin } from 'react-loader-spinner';
 import toast from 'react-hot-toast';
 import PhotoGrid from '../components/photos/PhotoGrid';
 import PhotoLightbox from '../components/photos/PhotoLightbox';
+import BulkSelectionBar from '../components/photos/BulkSelectionBar';
 import { fetchPhotos } from '../services/fetch';
 import { toggleFavorite, updateMediaTrash } from '../services/mutations';
 
@@ -16,13 +17,14 @@ import { toggleFavorite, updateMediaTrash } from '../services/mutations';
 const FavoritesPage = () => {
 
   // searchQuery lo controla la Navbar y se comparte vía Outlet context (AppLayout).
-  const { searchQuery } = useOutletContext();
+  const { searchQuery, openAddToAlbum } = useOutletContext();
 
   // Estado de datos y de UI de la página.
   const [photos, setPhotos] = useState([]); // favoritos visibles en la grilla
   const [loading, setLoading] = useState(true); // estado de carga
   const [selectedIds, setSelectedIds] = useState([]); // ids marcados para selección múltiple
   const [activePhoto, setActivePhoto] = useState(null); // medio abierto en el lightbox
+  const [bulkLoading, setBulkLoading] = useState(false); // acción masiva en curso
 
   // Carga favoritos (y reacciona a la búsqueda). `cancelled` evita aplicar respuestas tardías.
   useEffect(() => {
@@ -96,9 +98,78 @@ const FavoritesPage = () => {
       await updateMediaTrash(id, false);
       removeFromView(id);
       toast.success("Moved to trash.");
+      window.dispatchEvent(new Event("media-uploaded"));
     } catch (error) {
       console.error(error);
       toast.error(error?.response?.data?.message || "Unable to move to trash.");
+    }
+  };
+
+  // Quita de favoritos todos los seleccionados de forma idempotente: solo llama a
+  // toggleFavorite (que AL TERNA) sobre los que siguen siendo favoritos. Son documentos
+  // Media distintos, por lo que Promise.allSettled en paralelo es seguro.
+  const handleBulkRemoveFavorite = async () => {
+    if (bulkLoading || selectedIds.length === 0) return;
+
+    const ids = [...selectedIds];
+    const selectedSet = new Set(ids);
+    const toUnfavorite = photos
+      .filter((p) => selectedSet.has(p._id) && p.isFavorite)
+      .map((p) => p._id);
+
+    setBulkLoading(true);
+    try {
+      const results = await Promise.allSettled(toUnfavorite.map((id) => toggleFavorite(id)));
+      const removedIds = new Set();
+      let failedCount = 0;
+
+      toUnfavorite.forEach((id, i) => {
+        if (results[i].status === "fulfilled") {
+          const value = results[i].value?.media?.isFavorite;
+          // Si la respuesta no trae isFavorite, asumimos que el toggle lo quitó.
+          if (value !== true) removedIds.add(id);
+        } else {
+          failedCount += 1;
+        }
+      });
+
+      if (removedIds.size > 0) {
+        setPhotos((prev) => prev.filter((p) => !removedIds.has(p._id)));
+        setActivePhoto((prev) => (prev && removedIds.has(prev._id) ? null : prev));
+        toast.success(`Removed ${removedIds.size} item(s) from favorites.`);
+      }
+      if (failedCount > 0) {
+        toast.error("Some items could not be removed from favorites.");
+      }
+      // Conserva seleccionados solo los que fallaron para permitir reintentar.
+      setSelectedIds((prev) => prev.filter((id) => !removedIds.has(id)));
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
+  // Mueve a la papelera todos los medios seleccionados (acción masiva).
+  const handleBulkTrash = async () => {
+    if (bulkLoading || selectedIds.length === 0) return;
+
+    const ids = [...selectedIds];
+    setBulkLoading(true);
+    try {
+      const results = await Promise.allSettled(ids.map((id) => updateMediaTrash(id, false)));
+      const okIds = new Set(ids.filter((_, i) => results[i].status === "fulfilled"));
+
+      if (okIds.size > 0) {
+        setPhotos((prev) => prev.filter((p) => !okIds.has(p._id)));
+        setActivePhoto((prev) => (prev && okIds.has(prev._id) ? null : prev));
+        toast.success(`Moved ${okIds.size} item(s) to trash.`);
+        window.dispatchEvent(new Event("media-uploaded"));
+      }
+      if (okIds.size !== ids.length) {
+        toast.error("Some items could not be moved to trash.");
+      }
+      setSelectedIds((prev) => prev.filter((id) => !okIds.has(id)));
+    } finally {
+      setBulkLoading(false);
     }
   };
 
@@ -161,9 +232,22 @@ const FavoritesPage = () => {
             onClose={() => setActivePhoto(null)}
             onToggleFavorite={updateFavorite}
             onTrashPhoto={handleTrash}
+            onAddToAlbum={(photo) => openAddToAlbum?.(photo._id)}
           />
         </>
       )}
+
+      {/* Barra de acciones masivas sobre los favoritos seleccionados */}
+      <BulkSelectionBar
+        count={selectedIds.length}
+        onClear={() => setSelectedIds([])}
+        onFavorite={handleBulkRemoveFavorite}
+        favoriteLabel="Remove from favorites"
+        favoriteAction="remove"
+        onAddToAlbum={() => openAddToAlbum?.(selectedIds)}
+        onTrash={handleBulkTrash}
+        loading={bulkLoading}
+      />
     </div>
 
   )

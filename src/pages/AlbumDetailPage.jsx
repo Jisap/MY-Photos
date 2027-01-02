@@ -1,10 +1,11 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { ArrowLeft, Calendar, Plus, Trash2 } from "lucide-react";
 import { TailSpin } from "react-loader-spinner";
 import toast from "react-hot-toast";
 import PhotoGrid from "../components/photos/PhotoGrid";
 import PhotoLightbox from "../components/photos/PhotoLightbox";
+import BulkSelectionBar from "../components/photos/BulkSelectionBar";
 import ConfirmPopup from "../components/ConfirmPopup";
 import AddPhotosModal from "../components/albums/AddPhotosModal";
 import { fetchAlbum } from "../services/fetch";
@@ -28,12 +29,14 @@ const AlbumDetailPage = () => {
   // Id del álbum leído de la URL (/albums/:id).
   const { id } = useParams();
   const navigate = useNavigate();
+  const { openAddToAlbum } = useOutletContext();
 
   // Estado de datos y de UI de la página.
   const [album, setAlbum] = useState(null); // álbum actual (con sus fotos)
   const [loading, setLoading] = useState(true); // indicador de carga inicial
   const [selectedIds, setSelectedIds] = useState([]); // ids seleccionados en la grilla
   const [activePhoto, setActivePhoto] = useState(null); // foto abierta en el lightbox
+  const [bulkLoading, setBulkLoading] = useState(false); // acción masiva en curso
   const [isAddPhotosModalOpen, setIsAddPhotosModalOpen] = useState(false); // controla el modal de agregar fotos
   const [isDeletePopupOpen, setIsDeletePopupOpen] = useState(false); // confirmación de borrado
   const [deleteLoading, setDeleteLoading] = useState(false); // evita borrados duplicados
@@ -152,6 +155,79 @@ const AlbumDetailPage = () => {
       toast.error(error?.response?.data?.message || "Unable to delete album.");
     } finally {
       setDeleteLoading(false);
+    }
+  };
+
+  // Quita en lote las fotos seleccionadas del álbum (sin borrarlas de la biblioteca).
+  // IMPORTANTE: se ejecutan de forma SECUENCIAL (no Promise.all en paralelo) porque
+  // removePhotosFromAlbum en el servidor lee `album.photos`, filtra y hace `album.save()`:
+  // peticiones paralelas sobre el mismo álbum se pisarían y perderían cambios.
+  const handleBulkRemoveFromAlbum = async () => {
+    if (!album || bulkLoading || selectedIds.length === 0) return;
+
+    const ids = [...selectedIds];
+    const removedIds = new Set();
+    let failedCount = 0;
+
+    setBulkLoading(true);
+    try {
+      for (const photoId of ids) {
+        try {
+          await removePhotoFromAlbum(album._id, photoId);
+          removedIds.add(photoId);
+        } catch (error) {
+          console.error(error);
+          failedCount += 1;
+        }
+      }
+
+      if (removedIds.size > 0) {
+        setAlbum((prev) =>
+          prev
+            ? { ...prev, photos: (prev.photos || []).filter((p) => !removedIds.has(p._id)) }
+            : prev,
+        );
+        setActivePhoto((prev) => (prev && removedIds.has(prev._id) ? null : prev));
+        toast.success(`Removed ${removedIds.size} item(s) from album.`);
+      }
+      if (failedCount > 0) {
+        toast.error("Some items could not be removed from the album.");
+      }
+      // Mantiene seleccionados únicamente los que fallaron para poder reintentar.
+      setSelectedIds((prev) => prev.filter((itemId) => !removedIds.has(itemId)));
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
+  // Mueve a la papelera los medios seleccionados del álbum (acción masiva).
+  // Cada llamada toca un documento Media distinto: Promise.allSettled es seguro aquí.
+  const handleBulkTrash = async () => {
+    if (!album || bulkLoading || selectedIds.length === 0) return;
+
+    const ids = [...selectedIds];
+    setBulkLoading(true);
+    try {
+      const results = await Promise.allSettled(ids.map((photoId) => updateMediaTrash(photoId, false)));
+      const okIds = new Set(ids.filter((_, i) => results[i].status === "fulfilled"));
+
+      if (okIds.size > 0) {
+        setAlbum((prev) =>
+          prev
+            ? { ...prev, photos: (prev.photos || []).filter((p) => !okIds.has(p._id)) }
+            : prev,
+        );
+        setActivePhoto((prev) => (prev && okIds.has(prev._id) ? null : prev));
+        toast.success(`Moved ${okIds.size} item(s) to trash.`);
+        // Refresca contadores del Sidebar y la galería principal al volver a ella.
+        window.dispatchEvent(new Event("media-uploaded"));
+      }
+      if (okIds.size !== ids.length) {
+        toast.error("Some items could not be moved to trash.");
+      }
+      setSelectedIds((prev) => prev.filter((itemId) => !okIds.has(itemId)));
+    } finally {
+      setBulkLoading(false);
     }
   };
 
@@ -281,6 +357,7 @@ const AlbumDetailPage = () => {
           handleTrashMedia(photoId);
           setActivePhoto(null);
         }}
+        onAddToAlbum={(photo) => openAddToAlbum?.(photo._id)}
       />
 
       {/* Add Photos Modal: el modal gestiona la carga/selección y devuelve el
@@ -312,6 +389,17 @@ const AlbumDetailPage = () => {
           onConfirm={handleConfirmDelete}
         />
       )}
+
+      {/* Barra de acciones masivas: quitar del álbum, añadir a otro álbum o papelera */}
+      <BulkSelectionBar
+        count={selectedIds.length}
+        onClear={() => setSelectedIds([])}
+        onRemoveFromAlbum={handleBulkRemoveFromAlbum}
+        onAddToAlbum={() => openAddToAlbum?.(selectedIds)}
+        addToAlbumLabel="Add to album"
+        onTrash={handleBulkTrash}
+        loading={bulkLoading}
+      />
     </div>
   );
 };

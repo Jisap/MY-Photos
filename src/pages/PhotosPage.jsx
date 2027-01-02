@@ -30,6 +30,7 @@ const PhotosPage = () => {
   const [selectedIds, setSelectedIds] = useState([]); // ids marcados para selección múltiple
   const [filterType, setFilterType] = useState("all"); // filtro activo: "all" | "image" | "video"
   const [activePhoto, setActivePhoto] = useState(null); // elemento abierto en el lightbox
+  const [bulkLoading, setBulkLoading] = useState(false); // acción masiva en curso
 
   // Carga/recarga de medios. `silent` evita parpadear el loader en refrescos automáticos.
   const loadPhotos = useCallback(
@@ -112,6 +113,7 @@ const PhotosPage = () => {
       setSelectedIds((prev) => prev.filter((sid) => sid !== id));
       setActivePhoto((prev) => (prev && prev._id === id ? null : prev));
       toast.success("Moved to trash.");
+      window.dispatchEvent(new Event("media-uploaded"));
     } catch (error) {
       console.error(error);
       toast.error(error?.response?.data?.message || "Unable to move to trash.");
@@ -124,7 +126,7 @@ const PhotosPage = () => {
   // los conservamos. Reflejamos en la UI el `isFavorite` real devuelto por la API.
   const handleBulkFavorite = async () => {
     const ids = [...selectedIds];
-    if (ids.length === 0) return;
+    if (bulkLoading || ids.length === 0) return;
 
     const selectedSet = new Set(ids);
     const toToggle = photos
@@ -137,7 +139,13 @@ const PhotosPage = () => {
         .map((p) => [p._id, true]),
     );
 
-    const results = await Promise.allSettled(toToggle.map((id) => toggleFavorite(id)));
+    setBulkLoading(true);
+    let results;
+    try {
+      results = await Promise.allSettled(toToggle.map((id) => toggleFavorite(id)));
+    } finally {
+      setBulkLoading(false);
+    }
     let failedCount = 0;
 
     toToggle.forEach((id, i) => {
@@ -173,12 +181,21 @@ const PhotosPage = () => {
   // Mueve a la papelera los medios seleccionados (acción masiva).
   const handleBulkTrash = async () => {
     const ids = [...selectedIds];
-    const results = await Promise.allSettled(ids.map((id) => updateMediaTrash(id, false)));
+    if (bulkLoading || ids.length === 0) return;
+
+    setBulkLoading(true);
+    let results;
+    try {
+      results = await Promise.allSettled(ids.map((id) => updateMediaTrash(id, false)));
+    } finally {
+      setBulkLoading(false);
+    }
     const okIds = new Set(ids.filter((_, i) => results[i].status === "fulfilled"));
     if (okIds.size) {
       setPhotos((prev) => prev.filter((p) => !okIds.has(p._id)));
       setActivePhoto((prev) => (prev && okIds.has(prev._id) ? null : prev));
       toast.success(`Moved ${okIds.size} item(s) to trash.`);
+      window.dispatchEvent(new Event("media-uploaded"));
     }
     if (okIds.size !== ids.length) {
       toast.error("Some items could not be moved to trash.");
@@ -308,6 +325,7 @@ const PhotosPage = () => {
         onFavorite={handleBulkFavorite}
         onAddToAlbum={() => openAddToAlbum?.(selectedIds)}
         onTrash={handleBulkTrash}
+        loading={bulkLoading}
       />
     </div>
   );
